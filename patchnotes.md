@@ -1,4 +1,33 @@
 # Patchnotes (Carrel-calibre-web)
+## The cquarry 1.31.0 adoption (2026-12-01, 0.6.49)
+
+The CI pin and the runtime move together onto cquarry 1.29.3-1.31.0
+(Carrel tracker #4/#5): `ci.yml` installs `@v1.31.0`, and the deployment
+venv reinstalled from PyPI (1.29.0 -> 1.31.0). cquarry's own suite is
+green at v1.31.0 (880 passed, 14 subtests); the fork suite grew to 108
+and is green against the new engine.
+
+- **Quoted operands bind to their operator** (cquarry 1.29.6, issues
+  VirInvictus/cquarry#30/#32/#33): `title:~"Ancillary Justice"`, quoted
+  relational dates (`pubdate:>"2013-01-01"`), and hierarchical-exact
+  quoted tags resolve through the search bar where 1.29.0 stripped the
+  quotes and matched nothing or raised on an empty date. A new pin test
+  through `carrel_search.resolve` is red on 1.29.0 (proven before the
+  venv move) and green here.
+- **Annotation highlights decode real text** (cquarry 1.29.9): the
+  reader-state panel now shows the highlighted passage from Calibre's
+  `highlighted_text` where it previously rendered none.
+- **Behavior trade, accepted in the dispatch**: a database lock held
+  past cquarry's SNAPSHOT_LEASH (10 s) now raises an actionable
+  OperationalError instead of silently serving a raw file copy that
+  could read uncommitted rows. A lock that clears quickly still opens
+  fine; browse during a long Calibre-desktop transaction fails loudly
+  instead of lying.
+- The write-side fixes in the window (1.29.4/1.29.5, the 1.29.8 rename
+  and set_format repairs) and the 1.30.0/1.31.0 performance and additive
+  surfaces ride the same tags; the fork is read-only, so none of them
+  change this surface beyond the notes above.
+
 ## The Python 3.15 venv rebuild (2026-11-05, 0.6.48)
 
 The machine's upgrade to Python 3.15 destroyed the runtime venv (built on
