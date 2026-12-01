@@ -151,6 +151,22 @@ program").
       the runtime picked 1.29.0 up through the rebuilt user-site (the
       Python 3.15 upgrade's restore); the suite is green against 1.29.0
       (1279 passed, 1 skipped, 68 subtests). Size XS.
+- [x] **cquarry 1.31.0 adoption** (applied 2026-12-01, Carrel tracker #4/#5,
+      the fourth adoption): the CI pin and the runtime move together onto
+      the 1.29.3-1.31.0 window: quoted operands bind to their operator
+      prefix (two-word title regexes, quoted relational dates,
+      hierarchical-exact quoted tags), annotation highlights decode real
+      `highlighted_text`, integer and date overflow become defined
+      no-matches or ParseException, and the deepening wave's additive
+      surfaces arrive. One deliberate behavior trade, accepted in the
+      dispatch: a database lock held past SNAPSHOT_LEASH (10 s) now raises
+      an actionable OperationalError instead of serving a raw file copy
+      that could read uncommitted rows (a quick lock still opens fine).
+      **Applied 2026-12-01**: the CI pin moved `@v1.29.0` -> `@v1.31.0`;
+      the venv reinstalled from PyPI (1.29.0 -> 1.31.0); a new pin test
+      proves the quoted-operand binding red on 1.29.0; the fork suite is
+      green against 1.31.0 (108 passed) and cquarry's own suite at
+      v1.31.0 is green (880 passed, 14 subtests). Size XS.
 
 ## Declined (the D-lane record; reversal needs a new recorded decision)
 
