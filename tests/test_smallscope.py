@@ -839,6 +839,22 @@ class SmallscopeTestCase(_ClientCase):
         resp = self.client.get("/basic?query=authors%3A%22Unclosed")
         self.assertEqual(resp.status_code, 200)
 
+    def test_quoted_operands_bind_to_their_operator(self):
+        # cquarry 1.29.6 quoted-operand binding (Carrel#5): a quoted operand
+        # stays ONE query bound to its operator prefix. On 1.29.0 the quotes
+        # were stripped from the operand text: the two-word title regex
+        # matched nothing, a quoted relational date raised SearchError on an
+        # empty date string, and the hierarchical-exact quoted tag matched
+        # nothing. All three resolve for real now; the tag query answers the
+        # Fic.SciFi family (books 1-3, the same set the fixture's quoted
+        # hierarchical saved search answers).
+        from cps.carrel_search import resolve
+
+        with app.app_context():
+            self.assertEqual(sorted(resolve('title:~"Ancillary Justice"')), [1])
+            self.assertEqual(sorted(resolve('pubdate:>"2013-01-01"')), [1, 2, 3, 4])
+            self.assertEqual(sorted(resolve('tags:=."Fic.SciFi"')), [1, 2, 3])
+
     def test_quarry_grid_pages_and_shims(self):
         # The cquarry-backed grid: title-sort order, the Books attribute
         # surface index.html renders, the entry[2] read badge, and the
