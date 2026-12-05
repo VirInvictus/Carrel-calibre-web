@@ -1,4 +1,12 @@
 # Patchnotes (Carrel-calibre-web)
+## The cquarry 1.32.0 CI pin (2026-12-05, 0.6.50)
+
+CI now installs cquarry `@v1.32.0` (Carrel tracker #6). Deployment uses
+the matching PyPI release. This version lets the existing search engine
+match composite custom columns and preserves commas inside author-like
+custom column values. The fork fixture suite passes all 108 tests against
+the new tag.
+
 ## The cquarry 1.31.0 adoption (2026-12-01, 0.6.49)
 
 The CI pin and the runtime move together onto cquarry 1.29.3-1.31.0

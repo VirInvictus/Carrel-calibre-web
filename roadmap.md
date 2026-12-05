@@ -6,7 +6,7 @@ Waves 17-18) plus the fork's patchnotes and project.done; it now lives here. The
 contract still lives in `~/.gitrepos/Carrel/` (spec.md authoritative: §6.3 the
 cquarry data layer, §8.5 reader state, §11 single-user, §12.3 the stats boundary,
 §13 search parity); this file records open work only. Fork point 0.6.26; branch
-`smallscope`; fork version 0.6.49 (`cps/constants.py`); suite 108 tests.
+`smallscope`; fork version 0.6.50 (`cps/constants.py`); suite 108 tests.
 
 **Parity lane (2026-09-29):** the web reading room, against Calibre's own Content
 Server (`src/calibre/srv` in the reference clone). The read paths are
@@ -167,6 +167,10 @@ program").
       proves the quoted-operand binding red on 1.29.0; the fork suite is
       green against 1.31.0 (108 passed) and cquarry's own suite at
       v1.31.0 is green (880 passed, 14 subtests). Size XS.
+
+- [x] **cquarry 1.32.0 CI pin** (Carrel tracker #6). Shipped in 0.6.50 on
+      2026-12-05. CI installs `@v1.32.0` and deployment uses the matching
+      PyPI release.
 
 ## Declined (the D-lane record; reversal needs a new recorded decision)
 
