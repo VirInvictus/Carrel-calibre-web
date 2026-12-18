@@ -171,6 +171,22 @@ program").
 - [x] **cquarry 1.32.0 CI pin** (Carrel tracker #6). Shipped in 0.6.50 on
       2026-12-05. CI installs `@v1.32.0` and deployment uses the matching
       PyPI release.
+- [ ] **Known search divergences pending cquarry fixes** (logged 2026-12-18,
+      from the cquarry 9.21 parity audit): the search bar evaluates through
+      cquarry's SearchEngine (spec 13), so three Calibre 9.21 search fixes
+      cquarry has not yet mirrored are user-reachable in this fork's search
+      box today. Tracked upstream: VirInvictus/cquarry#142 (identifier
+      `=true`/`~true` treated as presence tests and silently matching
+      nothing -- a book whose identifier value is literally `true` is
+      unreachable via `identifiers:key=true`), #144 (regex searches
+      lowercase values first, breaking inline case groups like
+      `(?-i:beta)`), #145 (a leading period in a regex query matches the
+      whole library). Nothing to do in this repo until cquarry ships the
+      fixes; bump the CI pin (`@v1.32.0` -> the fix release) then, and the
+      divergence class closes itself. Also upstream 9.21 added a
+      case-sensitivity preference for identifier values and a configurable
+      hierarchy separator -- features this fork has never exposed; no
+      action.
 
 ## Declined (the D-lane record; reversal needs a new recorded decision)
 
