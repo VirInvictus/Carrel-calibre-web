@@ -1,4 +1,35 @@
 # Patchnotes (Carrel-calibre-web)
+## The bulk format sizes and the change-token refresh (2026-12-20, 0.6.52)
+
+Two engine adoptions on the 2.18.0 floor 0.6.51 set (Carrel tracker
+#12/#16); the suite grew to 113 and is green.
+
+- **Feed sizes arrive in one read** (cquarry 2.10.0 #139): `grid()`
+  prefetches `get_formats_bulk()` scoped to the page's book ids and
+  injects the per-book slice as the entry adapter's format map, so
+  feed.xml's length attribute and the size lines answer from the bulk
+  map instead of a per-format `get_formats()` query the first time each
+  one was asked. For every row both APIs resolve, the value is the same
+  stored size; one edge differs, in the better direction: a book
+  carrying an invalid format row used to answer None for all of its
+  formats (per-book `get_formats` raises for the whole book), while the
+  bulk map skips only the bad row, so the valid formats now show their
+  stored sizes. The lazy `_Data` fallback stays for a book the bulk map
+  does not carry.
+- **The private engine caches refresh in place on the change token**
+  (cquarry 2.17.2 #191): carrel_search, page_count and reader_state opt
+  in; when such a cache's signature moved because Calibre committed,
+  the cached handle answers `external_changes_detected()` and
+  `refresh()` re-primes it on the same connection, skipping the
+  teardown-and-reconstruct pair for the same freshness (cquarry's own
+  refresh() drops its internal caches, so the engine's answers are
+  fresh). The shared `quarry()` handle keeps rebuilding on every
+  signature move, deliberately: the grid's entity maps key on that
+  handle's identity, and the rebuild is what re-derives them. A moved
+  or restored library file, a value without the token, or a cache that
+  did not opt in still takes the rebuild; the mtime+UUID rule and the
+  0.6.47 stale-while-revalidate delivery are otherwise untouched.
+
 ## The cquarry 2.18.0 adoption (2026-12-20, 0.6.51)
 
 The CI pin and the runtime move together onto cquarry 1.32.0 -> 2.18.0

@@ -6,7 +6,7 @@ Waves 17-18) plus the fork's patchnotes and project.done; it now lives here. The
 contract still lives in `~/.gitrepos/Carrel/` (spec.md authoritative: §6.3 the
 cquarry data layer, §8.5 reader state, §11 single-user, §12.3 the stats boundary,
 §13 search parity); this file records open work only. Fork point 0.6.26; branch
-`smallscope`; fork version 0.6.51 (`cps/constants.py`); suite 111 tests.
+`smallscope`; fork version 0.6.52 (`cps/constants.py`); suite 113 tests.
 
 **Parity lane (2026-09-29):** the web reading room, against Calibre's own Content
 Server (`src/calibre/srv` in the reference clone). The read paths are
@@ -185,6 +185,17 @@ program").
       off this fork's read-only surface; next deliberate bump.
       **Shipped 0.6.51 (2026-12-20)**: suite 111 green against 2.18.0;
       the new tests proven red on the 1.32.0 pin. Size S.
+- [x] **cquarry 2.18.0-surface adoptions: bulk formats + the change
+      token** (applied 2026-12-20, Carrel tracker #12/#16, the sixth
+      adoption; rides 0.6.51's floor): `grid()` prefetches
+      `get_formats_bulk()` (cquarry 2.10.0 #139) scoped to the page's
+      ids, so feed.xml lengths and the size lines stop falling back to
+      per-format queries (the lazy fallback stays for unresolvable
+      legacy rows); carrel_search, page_count and reader_state opt into
+      `external_changes_detected()` (cquarry 2.17.2 #191) and refresh
+      their handles in place on True, while the shared `quarry()` cache
+      keeps rebuilding so the grid's identity-keyed entity maps re-derive.
+      **Shipped 0.6.52 (2026-12-20)**: suite 113 green. Size S.
 - [x] **Known search divergences pending cquarry fixes** (logged 2026-12-18,
       from the cquarry 9.21 parity audit): the search bar evaluates through
       cquarry's SearchEngine (spec 13), so three Calibre 9.21 search fixes
