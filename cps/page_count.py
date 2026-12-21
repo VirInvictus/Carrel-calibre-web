@@ -33,7 +33,9 @@ def _dispose(quarry):
     quarry.close()
 
 
-_cache = LibraryCache(_rebuild, dispose=_dispose, background=False)
+_cache = LibraryCache(
+    _rebuild, dispose=_dispose, background=False, refresh_on_change=True
+)
 
 
 def _quarry():

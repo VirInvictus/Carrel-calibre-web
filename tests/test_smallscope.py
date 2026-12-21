@@ -950,6 +950,29 @@ class SmallscopeTestCase(_ClientCase):
         self.assertTrue(big.has_prev)
         self.assertTrue(big.has_next)
 
+    def test_grid_prefetches_format_sizes_bulk(self):
+        """Carrel tracker #12 (cquarry 2.10.0 #139): the page's stored
+        format sizes arrive through one get_formats_bulk() read injected
+        as the _Data size, instead of a per-format get_formats() query
+        the first time each feed length or size line asks. The injected
+        value is the stored size the lazy fallback would have answered."""
+        from cps.quarry_grid import grid
+
+        entries, pagination = grid(1, {1, 2, 3, 4})
+        self.assertTrue(entries)
+        dune = next(e for e in entries if e.Books.title == "Dune")
+        datas = dune.Books.data
+        self.assertTrue(datas)
+        from cps.library_cache import quarry
+
+        fmts = quarry().get_formats(dune.Books.id) or {}
+        for data in datas:
+            self.assertIsNotNone(data._size, "bulk map must carry the size")
+            self.assertEqual(
+                data.uncompressed_size,
+                (fmts.get(data.format) or {}).get("size_bytes"),
+            )
+
     def test_reading_shelf_lists_exactly_the_reading_books(self):
         from cps import reading_shelf
 
@@ -1023,6 +1046,70 @@ class SmallscopeTestCase(_ClientCase):
         self.assertEqual(cache.flush(), 2)  # synchronous re-derivation
         self.assertEqual(cache.get(), 2)
         self.assertEqual(calls["n"], 2)
+
+    def test_handle_cache_refreshes_in_place_on_the_change_token(self):
+        """cquarry 2.17.2's change token (Carrel tracker #16), opt-in: when
+        the signature moved because Calibre committed, an opted-in cache's
+        handle refreshes on the same connection instead of being torn down
+        and rebuilt; token False, a token-less value, or a cache that did
+        not opt in (the shared quarry() shape, whose identity keys
+        quarry_grid's entity maps) still takes the rebuild."""
+        import os
+
+        from cps.library_cache import LibraryCache
+
+        class _Handle:
+            def __init__(self, name):
+                self.name = name
+                self.refreshes = 0
+                self.change = True
+
+            def external_changes_detected(self):
+                return self.change
+
+            def refresh(self):
+                self.refreshes += 1
+
+        builds = []
+
+        def build():
+            handle = _Handle(f"build-{len(builds)}")
+            builds.append(handle)
+            return handle
+
+        cache = LibraryCache(build, background=False, refresh_on_change=True)
+        first = cache.get()
+        self.assertEqual(len(builds), 1)
+
+        # a commit behind the mtime churn: refresh in place, no rebuild
+        os.utime(DBPATH)
+        again = cache.get()
+        self.assertIs(again, first)
+        self.assertEqual(first.refreshes, 1)
+        self.assertEqual(len(builds), 1)
+
+        # token False: the rebuild stays even for the opted-in cache
+        first.change = False
+        os.utime(DBPATH)
+        rebuilt = cache.get()
+        self.assertIsNot(rebuilt, first)
+        self.assertEqual(len(builds), 2)
+
+        # the default (no opt-in): a token-bearing handle still rebuilds,
+        # keeping the handle's identity as an invalidation key
+        default_builds = []
+
+        def default_build():
+            default_builds.append(_Handle(f"d{len(default_builds)}"))
+            return default_builds[-1]
+
+        default_cache = LibraryCache(default_build, background=False)
+        d1 = default_cache.get()
+        os.utime(DBPATH)
+        d2 = default_cache.get()
+        self.assertIsNot(d2, d1)
+        self.assertEqual(d1.refreshes, 0)
+        self.assertEqual(len(default_builds), 2)
 
     def test_palette_version_tracks_the_index_build_not_the_library(self):
         """0.6.47: the palette URL's buster is the index's build time, not

@@ -228,8 +228,8 @@ class GridEntry:
 
     __slots__ = ("Books", "_read_status")
 
-    def __init__(self, row, read_status=False, comments_map=None):
-        self.Books = _Books(row, comments_map=comments_map)
+    def __init__(self, row, read_status=False, comments_map=None, formats_map=None):
+        self.Books = _Books(row, comments_map=comments_map, formats_map=formats_map)
         self._read_status = read_status
 
     def __getitem__(self, idx):
@@ -629,8 +629,22 @@ def grid(
             comments = quarry_db.get_comments()
         except Exception:
             comments = None
+    # One cached read carries the page's stored format sizes (cquarry
+    # 2.10.0 #139; Carrel tracker #12): feed.xml's length attribute and the
+    # size lines used to fall back to a per-format get_formats() query the
+    # first time each one was asked. The lazy _Data fallback stays for a
+    # book the bulk map does not carry (an unresolvable legacy row).
+    try:
+        formats_bulk = quarry_db.get_formats_bulk([row["id"] for row in rows])
+    except Exception:
+        formats_bulk = {}
     entries = [
-        GridEntry(row, status.get(row["id"], False), comments_map=comments)
+        GridEntry(
+            row,
+            status.get(row["id"], False),
+            comments_map=comments,
+            formats_map=formats_bulk.get(row["id"], {}),
+        )
         for row in rows
     ]
     return entries, GridPagination(max(1, page), per_page, total)

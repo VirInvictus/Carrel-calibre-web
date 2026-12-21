@@ -180,7 +180,9 @@ class LibraryCache:
     before the swap.
     """
 
-    def __init__(self, build, dispose=None, label=None, background=True):
+    def __init__(
+        self, build, dispose=None, label=None, background=True, refresh_on_change=False
+    ):
         self._build = build
         self._dispose = dispose
         self._label = label
@@ -190,6 +192,15 @@ class LibraryCache:
         # rebuilds inline on the request thread, exactly as before 0.6.47,
         # and build failures propagate to the surface's degrade convention.
         self._background = background
+        # cquarry 2.17.2's change token (issue #191; Carrel tracker #16),
+        # opt-in: on a moved signature, a cached handle that answers
+        # external_changes_detected() refreshes in place instead of being
+        # torn down and rebuilt. Only for caches whose derived state lives
+        # INSIDE the handle (cquarry's own caches, which refresh() drops):
+        # a consumer that keys its own state on the handle's object
+        # identity (quarry_grid's _entity_caches) needs the rebuild for the
+        # new object, and stays on the default.
+        self._refresh_on_change = refresh_on_change
         self._mtime = None
         self._uuid = None
         self._value = None
@@ -246,7 +257,25 @@ class LibraryCache:
         if not self._background:
             # A handle-embedding cache: rebuild inline (cheap) so the value
             # is built and used on the same thread; failures propagate to
-            # the surface's own degrade convention.
+            # the surface's own degrade convention. One opt-in exception
+            # (cquarry 2.17.2, issue #191; Carrel tracker #16): when the
+            # signature moved because Calibre committed, the cached
+            # handle's own change token answers that precisely, and
+            # refresh() re-primes it on the same connection — the cheaper
+            # shape of the same freshness a rebuild would have produced.
+            # A moved or restored library file, a cached value without the
+            # token, or a cache that did not opt in still takes the
+            # rebuild below.
+            if self._refresh_on_change:
+                poll = getattr(self._value, "external_changes_detected", None)
+                if poll is not None and poll():
+                    self._value.refresh()
+                    self._mtime, self._uuid = signature
+                    self._built_at = time.time()
+                    self._observed_sig = signature
+                    if self._observed_since is None:
+                        self._observed_since = now
+                    return self._value
             return self._build_inline_locked(signature)
 
         # Warm but superseded: serve the last good value; re-derive in the

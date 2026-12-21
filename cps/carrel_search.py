@@ -51,7 +51,10 @@ def _open_quarry():
 # sqlite3 connection may not cross threads (library_cache docstring);
 # constructing CalibreDB is cheap enough to rebuild inline.
 _cache = LibraryCache(
-    _open_quarry, dispose=lambda quarry: quarry.close(), background=False
+    _open_quarry,
+    dispose=lambda quarry: quarry.close(),
+    background=False,
+    refresh_on_change=True,
 )
 
 
