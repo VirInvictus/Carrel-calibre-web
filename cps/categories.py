@@ -51,10 +51,17 @@ def _rollup():
 
 def _tree(names):
     """Nested {label: {"name": full_or_None, "children": {...}}} from dot paths."""
+    # hierarchy_components is cquarry's own split (the shared clean-hierarchy
+    # rule): a value that does not form a clean hierarchy comes back as ONE
+    # level, so a dirty tag's opaque key ("A..B", cquarry #196) renders as a
+    # single node instead of an empty-label level between A and B, and never
+    # merges with a clean "A.B".
+    from cquarry.helpers import hierarchy_components
+
     root = {}
     for name in names:
         node = root
-        parts = name.split(".")
+        parts = hierarchy_components(name)
         for i, part in enumerate(parts):
             entry = node.setdefault(part, {"name": None, "children": {}})
             if i == len(parts) - 1:

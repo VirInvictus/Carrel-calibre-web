@@ -855,6 +855,52 @@ class SmallscopeTestCase(_ClientCase):
             self.assertEqual(sorted(resolve('pubdate:>"2013-01-01"')), [1, 2, 3, 4])
             self.assertEqual(sorted(resolve('tags:=."Fic.SciFi"')), [1, 2, 3])
 
+    def test_nested_quantifier_regex_is_refused(self):
+        # safe_regex (cquarry 2.17.2, VirInvictus/cquarry#169; the search
+        # bar's opt-in, Carrel#17 landing #14's Option A end state): the
+        # bar's terms are untrusted request input, and a quoted ~ pattern
+        # with an unbounded quantifier nested inside another holds the GIL
+        # for the whole backtracking match, so one request stalls every
+        # thread and no in-process timeout can cut it short. The engine
+        # refuses those shapes before matching; resolve() renders the
+        # refusal as SearchError, the same answer any unparseable query
+        # gets. Red on the 1.32.0 pin (no screen, no keyword).
+        from cps.carrel_search import SearchError, resolve
+
+        with app.app_context():
+            with self.assertRaises(SearchError):
+                resolve('title:~"^(a+)+$"')
+            # ordinary regex searches keep working, including the spec's
+            # named grouped-alternation shape (no quantifiers, no screen)
+            self.assertEqual(sorted(resolve('title:~"Ancillary Justice"')), [1])
+            self.assertIsInstance(resolve('tags:"~(Fantasy|SciFi)"'), list)
+
+    def test_refused_regex_answers_every_route_without_a_500(self):
+        # Carrel#14's route criterion: the refused pattern reaches the user
+        # as each route's existing bad-query answer (the friendly search
+        # error on /search, an empty result set on /basic, an empty OPDS
+        # feed), never a 500 and never results.
+        import xml.etree.ElementTree as ET
+        from urllib.parse import quote
+
+        bad = 'title:~"^(a+)+$"'
+        # /search is a redirect route: ?query= forwards to the books_list
+        # results page, where the friendly error renders.
+        page = self.client.get(
+            "/search", query_string={"query": bad}, follow_redirects=True
+        )
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("safe_regex", page.get_data(as_text=True))
+        basic = self.client.get("/basic", query_string={"query": bad})
+        self.assertEqual(basic.status_code, 200)
+        self.assertNotIn("Dune", basic.get_data(as_text=True))
+        auth = {"Authorization": "Basic YWRtaW46YWRtaW4xMjM="}
+        ns = "{http://www.w3.org/2005/Atom}"
+        resp = self.client.get(f"/opds/search/{quote(bad, safe='')}", headers=auth)
+        self.assertEqual(resp.status_code, 200)
+        root = ET.fromstring(resp.get_data(as_text=True))
+        self.assertEqual(root.findall(f"{ns}entry"), [])
+
     def test_quarry_grid_pages_and_shims(self):
         # The cquarry-backed grid: title-sort order, the Books attribute
         # surface index.html renders, the entry[2] read badge, and the
@@ -1257,6 +1303,24 @@ class SmallscopeTestCase(_ClientCase):
         # Fic.SciFi.Space is a child of Fic.SciFi in the fixture
         self.assertTrue(set(counts["Fic.SciFi.Space"]) <= set(counts["Fic.SciFi"]))
         self.assertTrue(set(counts["Fic.SciFi"]) <= set(counts["Fic"]))
+
+    def test_category_tree_keeps_dirty_tags_opaque(self):
+        # cquarry 2.12.1/#196 (Carrel#15 part 2): tag_rollup_ids returns
+        # non-clean tag values as opaque keys ("A..B"). A blind "."-split
+        # rendered such a key as an empty-label tree level between A and B;
+        # hierarchy_components keeps it one node, distinct from a clean
+        # "A.B", and the sidebar walk carries the real count.
+        from cps.categories import _as_list, _tree
+
+        tree = _tree(["A.B", "A..B"])
+        self.assertEqual(set(tree), {"A", "A..B"})
+        self.assertIsNone(tree["A"]["name"])
+        self.assertEqual(set(tree["A"]["children"]), {"B"})
+        self.assertEqual(tree["A..B"]["name"], "A..B")
+        flat = _as_list(tree, {"A.B": (1,), "A..B": (2,)})
+        self.assertEqual([e["label"] for e in flat], ["A", "A..B"])
+        self.assertEqual(flat[0]["children"][0]["label"], "B")
+        self.assertEqual(flat[1]["count"], 1)
 
     def test_active_category_path_is_expanded(self):
         # The macro must be imported "with context" or category_active is

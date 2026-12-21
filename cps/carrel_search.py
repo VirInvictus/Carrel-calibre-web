@@ -76,7 +76,15 @@ def resolve(term):
     from cquarry.search import ParseException
 
     try:
-        return list(_quarry().search(term))
+        # safe_regex=True (cquarry 2.17.2, VirInvictus/cquarry#169; the
+        # search bar's opt-in, Carrel #14 Option A's end state landed as
+        # #17): the term is untrusted request input, and a nested-quantifier
+        # ~ pattern holds the GIL for the whole backtracking match, so one
+        # request would stall every thread with no in-process timeout
+        # possible. The engine refuses those shapes before matching, and
+        # that refusal surfaces here as the same SearchError any other
+        # unparseable query gets.
+        return list(_quarry().search(term, safe_regex=True))
     except ParseException as ex:
         raise SearchError(str(ex)) from ex
     except (sqlite3.Error, OSError) as ex:
