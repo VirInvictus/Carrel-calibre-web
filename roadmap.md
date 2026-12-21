@@ -6,7 +6,7 @@ Waves 17-18) plus the fork's patchnotes and project.done; it now lives here. The
 contract still lives in `~/.gitrepos/Carrel/` (spec.md authoritative: §6.3 the
 cquarry data layer, §8.5 reader state, §11 single-user, §12.3 the stats boundary,
 §13 search parity); this file records open work only. Fork point 0.6.26; branch
-`smallscope`; fork version 0.6.50 (`cps/constants.py`); suite 108 tests.
+`smallscope`; fork version 0.6.51 (`cps/constants.py`); suite 111 tests.
 
 **Parity lane (2026-09-29):** the web reading room, against Calibre's own Content
 Server (`src/calibre/srv` in the reference clone). The read paths are
@@ -121,7 +121,7 @@ program").
       `cover.jpg` (verbatim bytes, PNG included) and the reads
       (`get_cover_path`/`get_cover_bytes`/`get_cover_last_modified`) resolve
       `cover.jpg` ONLY, the pre-1.28.3 `cover.png` fallback removed. Three
-      fork items ride the next CI-pin bump (currently `v1.26.0`,
+      fork items ride the next CI-pin bump (then `v1.26.0`,
       `.github/workflows/ci.yml:68`, so nothing breaks today):
       `tests/test_smallscope.py:481`
       (`test_cover_route_serves_png_primary_covers`) fails against >= 1.28.3
@@ -171,7 +171,21 @@ program").
 - [x] **cquarry 1.32.0 CI pin** (Carrel tracker #6). Shipped in 0.6.50 on
       2026-12-05. CI installs `@v1.32.0` and deployment uses the matching
       PyPI release.
-- [ ] **Known search divergences pending cquarry fixes** (logged 2026-12-18,
+- [x] **cquarry 2.18.0 adoption** (applied 2026-12-20, Carrel tracker #15,
+      the fifth adoption; the stale pin tickets #10/#13 close with it):
+      the CI pin and the runtime move together onto the 1.32.0-2.18.0
+      window. Two fork changes ride it. The search bar opts into
+      `safe_regex` (Carrel #14's Option A decision, landed through #17's
+      flag, VirInvictus/cquarry#169): catastrophic nested-quantifier ~
+      patterns are refused by the engine as SearchError before matching,
+      ordinary regex untouched. `categories._tree` splits through
+      `hierarchy_components()` (cquarry 2.17.2/#196) so dirty-tag opaque
+      keys render as one node with their real count. cquarry 2.19.0
+      (published the same day) is write-path, recovery and export work
+      off this fork's read-only surface; next deliberate bump.
+      **Shipped 0.6.51 (2026-12-20)**: suite 111 green against 2.18.0;
+      the new tests proven red on the 1.32.0 pin. Size S.
+- [x] **Known search divergences pending cquarry fixes** (logged 2026-12-18,
       from the cquarry 9.21 parity audit): the search bar evaluates through
       cquarry's SearchEngine (spec 13), so three Calibre 9.21 search fixes
       cquarry has not yet mirrored are user-reachable in this fork's search
@@ -186,7 +200,9 @@ program").
       divergence class closes itself. Also upstream 9.21 added a
       case-sensitivity preference for identifier values and a configurable
       hierarchy separator -- features this fork has never exposed; no
-      action.
+      action. **Closed 0.6.51**: the pin moved to `@v2.18.0` and all three
+      fixes shipped inside the window crossed (closed upstream 2026-12-18),
+      so the divergence class closed itself, as the row promised.
 
 ## Declined (the D-lane record; reversal needs a new recorded decision)
 
@@ -207,7 +223,7 @@ program").
 ## Traps and standing notes
 
 - Patch upstream `.py` via shell heredoc (the rebase-cleanliness rule in
-  CLAUDE.md); templates, CSS, and our own new modules edit normally.
+  AGENTS.md); templates, CSS, and our own new modules edit normally.
 - Entity URLs are `/<data>/<sort_param>/<id>` while overview pages are bare.
   Since 0.6.42 (commit 26890015) a wrong-shaped entity URL 404s instead of
   rendering entity 1: the id-less rules default `book_id` to a 0 sentinel and

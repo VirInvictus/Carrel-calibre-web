@@ -44,7 +44,13 @@ Calibre's expression parser. Measured against the live library:
 
 Field prefixes, boolean logic, grouping, hierarchical tags, custom columns and
 `vl:` references all behave as they do in Calibre. A malformed query reports
-the grammar's own message rather than quietly returning nothing.
+the grammar's own message rather than quietly returning nothing. Regex
+searches (`~` patterns) keep Calibre's semantics, with one deliberate guard:
+a pattern whose unbounded quantifier nests inside another unbounded
+quantifier is refused up front (the match would hold the whole server on a
+catastrophic backtracking run); every other regex resolves untouched. The
+screen covers what is typed into the bar; stored expressions (saved
+searches and wings) stay owner-trusted, as they always were.
 
 **Wings.** Calibre virtual libraries surfaced as browse sections, evaluated
 through the same engine, so a wing in the sidebar and a `vl:` search agree by

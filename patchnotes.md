@@ -1,4 +1,40 @@
 # Patchnotes (Carrel-calibre-web)
+## The cquarry 2.18.0 adoption (2026-12-20, 0.6.51)
+
+The CI pin and the runtime move together onto cquarry 1.32.0 -> 2.18.0
+(Carrel tracker #15; the stale pin tickets #10/#13 close with it):
+`ci.yml` installs `@v2.18.0`, and the deployment venv reinstalled from
+PyPI (1.32.0 -> 2.18.0). The fork suite grew to 111 and is green against
+the new engine, with ruff clean on the Carrel-owned files. cquarry
+2.19.0 (published the same day) is write-path, recovery and export work
+the read-only fork never reaches; it waits for the next deliberate bump.
+
+- **The search bar refuses catastrophic regex** (cquarry 2.17.2,
+  VirInvictus/cquarry#169; Carrel #14's Option A decision, landed through
+  #17's flag): `carrel_search.resolve()` passes `safe_regex=True`, so a
+  quoted `~` pattern with an unbounded quantifier nested inside another
+  (the `(a+)+` shapes) is refused by the engine before matching, as a
+  `ParseException`, which resolve() has always rendered as `SearchError`:
+  the friendly message on /search, an empty result set on /basic, an
+  empty feed on /opds/search. The match holds the GIL, so no in-process
+  timeout was possible; the flag is the only in-process mitigation.
+  Ordinary regex searches are unchanged. The screen covers what the bar
+  itself is typed: a stored expression reached through `search:"Name"` /
+  `vl:"Name"` (a saved search or wing body), or the sidebar's own
+  evaluation of one, still evaluates unscreened, deliberately: those
+  bodies are owner-authored in Calibre desktop and the library has no
+  web write path, so extending the screen across reference expansion
+  stays a cquarry follow-up (VirInvictus/cquarry, screen-at-expand).
+  The new tests are proven red on the 1.32.0 pin (no screen, no
+  keyword) and green here.
+- **The category tree keeps dirty tags opaque** (cquarry 2.17.2/#196;
+  Carrel #15 part 2): `tag_rollup_ids()` returns non-clean tag values as
+  opaque keys (`A..B`), so `_tree` now splits through cquarry's
+  `hierarchy_components()` and renders such a tag as one node with its
+  real count instead of an empty-label tree level.
+- The fork roadmap's known-search-divergences row closes with the pin
+  move: cquarry #142/#144/#145 all shipped inside the window crossed.
+
 ## The cquarry 1.32.0 CI pin (2026-12-05, 0.6.50)
 
 CI now installs cquarry `@v1.32.0` (Carrel tracker #6). Deployment uses
