@@ -1,4 +1,14 @@
 # Patchnotes (Carrel-calibre-web)
+
+## The series rebuild opens its own handle (2026-12-28, 0.6.53)
+
+Carrel #18: the series rollups' background revalidation reached the
+shared request-thread handle, which sqlite3 forbids across threads —
+since 0.6.52 the change-token poll raised first and the refresh was
+swallowed, so series rollups served stale data after every commit.
+The rebuild now follows the wings idiom: CalibreDB(library_path())
+opened and closed inside the build. A regression test pins the shape;
+the fixture still derives correct rollups. Suite: 114 tests OK.
 ## The bulk format sizes and the change-token refresh (2026-12-20, 0.6.52)
 
 Two engine adoptions on the 2.18.0 floor 0.6.51 set (Carrel tracker
