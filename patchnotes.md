@@ -1,5 +1,16 @@
 # Patchnotes (Carrel-calibre-web)
 
+## The reference-expansion regex screen (2026-12-28, 0.6.54)
+
+Carrel #19 adoption: the cquarry CI pin moves v2.18.0 -> v2.19.2,
+taking the reference-expansion safe_regex screen — safe_regex=True
+now screens regex inside expanded search:"Name" / vl:"Name" bodies at
+reference expansion, not only the typed expression. A catastrophic
+regex planted in a saved search or virtual library can no longer hold
+the GIL through one lookup; the refusal surfaces as SearchError, the
+same user-message path any bad query gets. The companion spec's
+search-engine floor wording moves to 2.19.2+ (Carrel spec 8.2).
+
 ## The series rebuild opens its own handle (2026-12-28, 0.6.53)
 
 Carrel #18: the series rollups' background revalidation reached the
