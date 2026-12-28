@@ -1829,6 +1829,27 @@ class TestQuarryExtensions(_ClientCase):
     def test_unknown_saved_search_404s(self):
         self.assertEqual(self.client.get("/saved/Nope").status_code, 404)
 
+    def test_saved_search_body_regex_is_screened_at_expansion(self):
+        # Carrel #19: cquarry 2.19.2 screens safe_regex inside expanded
+        # search:"Name" / vl:"Name" reference bodies, not only the typed
+        # expression. A catastrophic regex planted in a saved search can
+        # no longer hold the GIL through one lookup; the refusal surfaces
+        # as SearchError, the same user-message path any bad query gets.
+        from cps.carrel_search import SearchError, resolve
+
+        self._set_pref_raw(
+            "saved_searches",
+            {
+                "Hugo Winners": "tags:Award.Hugo",
+                "Trap": 'tags:Award.Hugo and title:~"^(a+)+$"',
+            },
+        )
+        with app.app_context():
+            with self.assertRaises(SearchError):
+                resolve('search:"Trap"')
+            # The benign sibling still resolves through the same expansion.
+            self.assertTrue(resolve('search:"Hugo Winners"'))
+
     def test_saved_search_urls_are_case_insensitive(self):
         page = self.client.get("/saved/hugo winners").get_data(as_text=True)
         self.assertIn("Ancillary Justice", page)
