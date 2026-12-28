@@ -13,7 +13,7 @@
 from flask import Blueprint
 
 from . import logger
-from .library_cache import LibraryCache, quarry
+from .library_cache import LibraryCache, library_path
 
 series_info = Blueprint("series_info", __name__)
 log = logger.create()
@@ -27,12 +27,19 @@ def _rebuild():
     rollups. Same shape the detail page has always consumed; only the
     source moved (Phase 6/9: gap detection already came from cquarry).
     """
+    from cquarry.db import CalibreDB
     from cquarry.helpers import detect_series_gaps
 
-    quarry_db = quarry()
-    ids_by_name = {e["name"]: e["id"] for e in quarry_db.get_entities("series")}
+    # The wings idiom (library_cache's background-build rule): the
+    # background rebuild opens and closes its own handle instead of
+    # reaching the shared request-thread handle -- a sqlite3 connection
+    # may not cross threads, and this build runs on the revalidation
+    # thread.
+    with CalibreDB(library_path()) as quarry_db:
+        ids_by_name = {e["name"]: e["id"] for e in quarry_db.get_entities("series")}
+        rollups = list(quarry_db.get_all_series())
     out = {}
-    for rollup in quarry_db.get_all_series():
+    for rollup in rollups:
         sid = ids_by_name.get(rollup["name"])
         if sid is None:
             continue

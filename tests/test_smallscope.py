@@ -424,6 +424,26 @@ class SmallscopeTestCase(_ClientCase):
 
     # --- series awareness --------------------------------------------------
 
+    def test_series_rebuild_opens_its_own_handle(self):
+        # Carrel #18: the background rebuild runs on the revalidation
+        # thread, so it must derive from a handle it opened and closed
+        # itself (the wings idiom) -- never the shared quarry() handle,
+        # which is bound to the request thread. Pins the shape in
+        # source: no quarry() reach inside _rebuild.
+        import inspect
+
+        from cps import series_info
+
+        src = inspect.getsource(series_info._rebuild)
+        self.assertNotIn("quarry()", src)
+        self.assertIn("CalibreDB(library_path())", src)
+        # And it still derives correct data through its own handle.
+        from cps.series_info import _rebuild
+
+        with app.test_request_context("/"):
+            info = _rebuild()
+        self.assertTrue(info, "fixture has a series")
+
     def test_series_reports_holdings_not_a_guessed_total(self):
         from cps.series_info import _build
 
