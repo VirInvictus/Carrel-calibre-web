@@ -1829,7 +1829,6 @@ class TestQuarryExtensions(_ClientCase):
     def test_unknown_saved_search_404s(self):
         self.assertEqual(self.client.get("/saved/Nope").status_code, 404)
 
-
     def test_saved_search_body_regex_is_screened_at_expansion(self):
         # Carrel #19: cquarry 2.19.2 screens safe_regex inside expanded
         # search:"Name" / vl:"Name" reference bodies, not only the typed
@@ -1850,6 +1849,7 @@ class TestQuarryExtensions(_ClientCase):
                 resolve('search:"Trap"')
             # The benign sibling still resolves through the same expansion.
             self.assertTrue(resolve('search:"Hugo Winners"'))
+
     def test_saved_search_urls_are_case_insensitive(self):
         page = self.client.get("/saved/hugo winners").get_data(as_text=True)
         self.assertIn("Ancillary Justice", page)
