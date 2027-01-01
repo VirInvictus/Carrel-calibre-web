@@ -1,5 +1,5 @@
 /*
- * kanagawa-dragon.css — Carrel
+ * kanagawa-dragon.css: Carrel
  *
  * An owned stylesheet over STOCK calibre-web templates (spec §4.1).
  * caliBlur is not loaded; config_theme is 0. This sheet loads last, after
@@ -120,6 +120,9 @@ h1, h2, h3, h4, h5 {
     letter-spacing: 0.01em;
 }
 
+/* Stock colours every h2 through `body h2`, which outranks the rule above. */
+body h2 { color: var(--kngw-old-white); }
+
 hr { border-color: var(--rule); }
 
 /* ------------------------------------------------------------------ */
@@ -188,6 +191,12 @@ hr { border-color: var(--rule); }
     box-shadow: 0 0 6px -1px var(--kngw-orange);
 }
 .form-control::placeholder { color: var(--kngw-black6); }
+.form-control[disabled],
+.form-control[readonly],
+fieldset[disabled] .form-control {
+    background: var(--kngw-black3);
+    color: var(--kngw-gray3);
+}
 
 /* ------------------------------------------------------------------ */
 /* Sidebar: the wings ledger                                          */
@@ -205,6 +214,7 @@ hr { border-color: var(--rule); }
     border-bottom: 1px solid var(--rule);
     margin-bottom: 6px;
 }
+.navigation .nav-head:nth-child(1n+2) { border-top-color: var(--rule); }
 
 .navigation li a {
     color: var(--kngw-gray);
@@ -361,6 +371,12 @@ hr { border-color: var(--rule); }
     font-size: 11px;
     color: var(--kngw-gray2);
 }
+/* Stock writes these two through `.container-fluid`, one class longer than
+   the rules above, and left the series line at #444 on the dark ground. */
+.container-fluid .book .meta .author { color: var(--kngw-gray3); }
+.container-fluid .book .meta .series { color: var(--kngw-gray2); }
+
+.badge { background: var(--kngw-black4); color: var(--kngw-gray); }
 
 /* Read tick on a cover: quiet, green, never competing with artwork */
 .badge.read, .cover .badge {
@@ -488,6 +504,7 @@ hr { border-color: var(--rule); }
     line-height: 1;
     color: var(--kngw-old-white);
     font-feature-settings: "onum" 0;   /* lining figures read better as data */
+    font-variant-numeric: lining-nums tabular-nums;
 }
 .hero-l {
     font-family: var(--mono);
@@ -628,6 +645,25 @@ hr { border-color: var(--rule); }
     color: var(--kngw-fuji-white);
 }
 
+/* Pressed and open. Bootstrap writes these per variant with up to four
+   classes (`.open > .dropdown-toggle.btn-default:hover`), so each rule here
+   matches its length and wins on source order. The variants below follow. */
+.btn:active, .btn.active,
+.btn:active:hover, .btn:active:focus,
+.btn.active:hover, .btn.active:focus,
+.open > .dropdown-toggle.btn,
+.open > .dropdown-toggle.btn:hover,
+.open > .dropdown-toggle.btn:focus {
+    background: var(--kngw-black5);
+    border-color: var(--kngw-black6);
+    color: var(--kngw-fuji-white);
+    box-shadow: none;
+}
+
+/* Stock recolours a link inside a default button, teal on hover. */
+.btn-default a { color: var(--kngw-gray); }
+.btn-default a:hover { color: var(--kngw-fuji-white); }
+
 .btn-primary, .btn-primary:hover, .btn-primary:focus, .btn-primary:active {
     background: var(--kngw-black4);
     border-color: var(--kngw-black5);
@@ -640,7 +676,9 @@ hr { border-color: var(--rule); }
 .btn-primary.active,
 .btn-primary.active:hover,
 .btn-primary.active:focus,
-.open > .dropdown-toggle.btn-primary {
+.open > .dropdown-toggle.btn-primary,
+.open > .dropdown-toggle.btn-primary:hover,
+.open > .dropdown-toggle.btn-primary:focus {
     background: var(--kngw-black5);
     border-color: var(--kngw-orange);
     color: var(--kngw-old-white);
@@ -648,10 +686,23 @@ hr { border-color: var(--rule); }
 }
 
 /* Destructive keeps the red fill; near-black on it clears AA at 5.65:1 */
-.btn-danger, .btn-danger:hover, .btn-danger:focus, .btn-danger:active {
+.btn-danger, .btn-danger:hover, .btn-danger:focus, .btn-danger:active,
+.btn-danger:active:hover, .btn-danger:active:focus {
     background: var(--kngw-red);
     border-color: var(--kngw-red);
     color: var(--kngw-black0);
+}
+
+/* Disabled comes last: an unavailable button looks the same whatever its
+   variant, and does not answer the pointer. */
+.btn[disabled], .btn.disabled, fieldset[disabled] .btn,
+.btn[disabled].active, .btn.disabled.active, fieldset[disabled] .btn.active,
+.btn[disabled]:hover, .btn.disabled:hover, fieldset[disabled] .btn:hover,
+.btn[disabled]:focus, .btn.disabled:focus, fieldset[disabled] .btn:focus,
+.btn[disabled]:active, .btn.disabled:active, fieldset[disabled] .btn:active {
+    background: var(--kngw-black3);
+    border-color: var(--rule);
+    color: var(--kngw-gray3);
 }
 
 /* Dropdowns: the multi-format Download menu and the Read/Listen-in-Browser
@@ -806,14 +857,14 @@ hr { border-color: var(--rule); }
     font-size: 11px;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: var(--kngw-black6);
+    color: var(--kngw-gray3);
 }
 #archived_form:hover span { color: var(--kngw-gray); }
 
 /* Series line: a book is usually part of something */
 .book-meta > .series { max-width: 620px; padding: 5px 0; border-bottom: 1px solid var(--rule); }
 .book-meta .series p { margin: 0; display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
-.book-meta .series, .book-meta .series a {
+.book-meta .series p, .book-meta .series a {
     font-family: var(--serif);
     font-size: 15px;
     color: var(--kngw-gray2);
@@ -824,7 +875,7 @@ hr { border-color: var(--rule); }
     font-family: var(--mono);
     font-size: 10.5px;
     letter-spacing: 0.06em;
-    color: var(--kngw-black6);
+    color: var(--kngw-gray3);
     white-space: nowrap;
 }
 
@@ -852,6 +903,8 @@ hr { border-color: var(--rule); }
 .kngw-status-toread { color: var(--kngw-ash); }
 .kngw-status-dnf { color: var(--kngw-red); }
 
+.more-stuff { border-top-color: var(--rule); }
+
 /* Ratings */
 .glyphicon-star, .rating .glyphicon-star { color: var(--kngw-yellow); }
 .glyphicon-star-empty { color: var(--kngw-black6); }
@@ -870,7 +923,14 @@ table thead th {
     border-bottom: 1px solid var(--rule-strong);
 }
 table td, table th { border-color: var(--rule); }
+/* Bootstrap reaches every cell through `.table > tbody > tr > td`. */
+.table > thead > tr > th, .table > thead > tr > td,
+.table > tbody > tr > th, .table > tbody > tr > td,
+.table > tfoot > tr > th, .table > tfoot > tr > td,
+.table-bordered { border-color: var(--rule); }
+.table > thead > tr > th { border-bottom: 1px solid var(--rule-strong); }
 .table-striped > tbody > tr:nth-of-type(odd) { background: var(--kngw-black2); }
+.table-hover > tbody > tr:hover { background: var(--kngw-black4); }
 
 .panel, .well, .modal-content {
     background: var(--kngw-black2);
@@ -878,8 +938,23 @@ table td, table th { border-color: var(--rule); }
     border-radius: var(--radius);
     box-shadow: none;
 }
+/* The admin accordions: heading and body are separate Bootstrap grounds on
+   top of `.panel`, and both were light grey under light text. */
+.panel-default > .panel-heading {
+    background: var(--kngw-black3);
+    border-color: var(--rule);
+    color: var(--kngw-old-white);
+}
+.panel-body { background: var(--kngw-black2); }
+.panel-default > .panel-heading + .panel-collapse > .panel-body { border-top-color: var(--rule); }
+
 .modal-header, .modal-footer { border-color: var(--rule); }
+.modal-header.bg-info, .modal-header.bg-danger { background: var(--kngw-black3); }
+.modal-header.bg-danger { border-color: var(--kngw-red); }
 .modal-title { color: var(--kngw-old-white); }
+.close, .close:hover, .close:focus { color: var(--kngw-fuji-white); text-shadow: none; }
+
+div.log { border-color: var(--rule); }
 
 .alert {
     border-radius: var(--radius);
@@ -899,10 +974,33 @@ table td, table th { border-color: var(--rule); }
     font-family: var(--mono);
     font-size: 11px;
 }
-.pagination > .active > a, .pagination > .active > span {
+.pagination > li > a:hover, .pagination > li > a:focus,
+.pagination > li > span:hover, .pagination > li > span:focus {
+    background: var(--kngw-black4);
+    border-color: var(--rule-strong);
+    color: var(--kngw-orange);
+}
+.pagination > .active > a, .pagination > .active > span,
+.pagination > .active > a:hover, .pagination > .active > span:hover,
+.pagination > .active > a:focus, .pagination > .active > span:focus {
     background: var(--kngw-black4);
     border-color: var(--kngw-black6);
     color: var(--kngw-fuji-white);
+}
+.pagination > .disabled > a, .pagination > .disabled > span,
+.pagination > .disabled > a:hover, .pagination > .disabled > span:hover,
+.pagination > .disabled > a:focus, .pagination > .disabled > span:focus {
+    background: var(--kngw-black3);
+    border-color: var(--rule);
+    color: var(--kngw-gray3);
+}
+.pagination > li:first-child > a, .pagination > li:first-child > span {
+    border-top-left-radius: var(--radius);
+    border-bottom-left-radius: var(--radius);
+}
+.pagination > li:last-child > a, .pagination > li:last-child > span {
+    border-top-right-radius: var(--radius);
+    border-bottom-right-radius: var(--radius);
 }
 
 /* ------------------------------------------------------------------ */

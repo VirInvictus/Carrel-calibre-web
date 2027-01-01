@@ -1,5 +1,19 @@
 # Patchnotes (Carrel-calibre-web)
 
+## Keep stock Bootstrap colours and low-contrast text off the page (2027-01-01, 0.6.56)
+
+Vendors the stylesheet from Carrel 0.9.13 (Carrel #23, #24 and #31). No Python
+changes.
+
+- **Stock colours no longer show through.** Pagination, admin panels, disabled
+  inputs, pressed and disabled buttons, tables, count badges and dialogs all stay
+  in the Dragon palette.
+- **Detail-page values are readable.** The series count, page count, reading
+  progress, highlight count and Archive label clear WCAG AA contrast.
+- **Statistics figures line up.** They use tabular numerals.
+
+Suite: 121 tests OK.
+
 ## Show custom columns on the book page and adopt cquarry 3.21.1 (2027-01-01, 0.6.55)
 
 Carrel #11. The cquarry pin moves from 2.19.2 to 3.21.1.
