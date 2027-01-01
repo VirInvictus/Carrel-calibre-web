@@ -22,7 +22,46 @@ CREATE TABLE custom_column_2 (id INTEGER PRIMARY KEY, value TEXT, link TEXT DEFA
 CREATE TABLE books_custom_column_2_link (book INT, value INT);
 -- cc5: bool column (direct book/value rows)
 CREATE TABLE custom_column_5 (id INTEGER PRIMARY KEY, book INT, value BOOL);
+-- cc6 on: one column per remaining datatype, in Calibre's storage shapes
+CREATE TABLE custom_column_6 (id INTEGER PRIMARY KEY, value TEXT, link TEXT DEFAULT '');
+CREATE TABLE books_custom_column_6_link (id INTEGER PRIMARY KEY, book INT, value INT);
+CREATE TABLE custom_column_7 (id INTEGER PRIMARY KEY, book INT, value TIMESTAMP);
+CREATE TABLE custom_column_9 (id INTEGER PRIMARY KEY, value INT, link TEXT DEFAULT '');
+CREATE TABLE books_custom_column_9_link (id INTEGER PRIMARY KEY, book INT, value INT);
+CREATE TABLE custom_column_10 (id INTEGER PRIMARY KEY, value TEXT, link TEXT DEFAULT '');
+CREATE TABLE books_custom_column_10_link (id INTEGER PRIMARY KEY, book INT, value INT, extra REAL);
+CREATE TABLE custom_column_11 (id INTEGER PRIMARY KEY, book INT, value TEXT);
+CREATE TABLE custom_column_12 (id INTEGER PRIMARY KEY, book INT, value INT);
 """
+
+# (id, label, name, datatype, is_multiple, normalized, display)
+DETAIL_COLUMNS = [
+    (6, "translators", "Translators", "text", 1, 1, {}),
+    (7, "date_read", "Date read", "datetime", 0, 0, {}),
+    (
+        8,
+        "lcc",
+        "LCC",
+        "composite",
+        0,
+        0,
+        {"composite_template": "{identifiers:select(lcc)}"},
+    ),
+    (9, "stars", "Stars", "rating", 0, 1, {}),
+    (10, "cycle", "Cycle", "series", 0, 1, {}),
+    (11, "notes", "Notes", "comments", 0, 0, {}),
+    (12, "rereads", "Rereads", "int", 0, 0, {}),
+    (
+        13,
+        "shouted",
+        "Shouted",
+        "composite",
+        0,
+        0,
+        {"composite_template": "{title:uppercase()}"},
+    ),
+    (14, "byline", "Byline", "composite", 0, 0, {"composite_template": "by {authors}"}),
+]
 
 BOOKS = [
     # (id, title, enum status or None)
@@ -205,5 +244,27 @@ def build_fixture(path, extra_wings=None):
                 (book_id, status),
             )
     cur.execute("INSERT INTO custom_column_5 (book,value) VALUES (1,1)")
+    cur.executemany(
+        "INSERT INTO custom_columns "
+        "(id,label,name,datatype,is_multiple,normalized,display) "
+        "VALUES (?,?,?,?,?,?,?)",
+        [(*column[:6], json.dumps(column[6])) for column in DETAIL_COLUMNS],
+    )
+    # Book 1 fills every column; book 2 holds the empty shapes: Calibre's
+    # undefined date, an unset rating, and a real zero.
+    cur.executescript("""
+        INSERT INTO custom_column_6 (id,value) VALUES (1,'Doe, Jane'),(2,'Ken Liu');
+        INSERT INTO books_custom_column_6_link (book,value) VALUES (1,1),(1,2);
+        INSERT INTO custom_column_7 (book,value)
+            VALUES (1,'2026-01-16'),(2,'0101-01-01 00:00:00+00:00');
+        INSERT INTO custom_column_9 (id,value) VALUES (1,8),(2,0);
+        INSERT INTO books_custom_column_9_link (book,value) VALUES (1,1),(2,2);
+        INSERT INTO custom_column_10 (id,value) VALUES (1,'Radch');
+        INSERT INTO books_custom_column_10_link (book,value,extra) VALUES (1,1,2.0);
+        INSERT INTO custom_column_11 (book,value)
+            VALUES (1,'<p>kept</p><script>alert(1)</script>');
+        INSERT INTO custom_column_12 (book,value) VALUES (1,3),(2,0);
+        INSERT INTO identifiers (book,type,val) VALUES (1,'lcc','PS3612 .E3353');
+    """)
     con.commit()
     con.close()

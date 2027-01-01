@@ -6,7 +6,7 @@ Waves 17-18) plus the fork's patchnotes and project.done; it now lives here. The
 contract still lives in `~/.gitrepos/Carrel/` (spec.md authoritative: §6.3 the
 cquarry data layer, §8.5 reader state, §11 single-user, §12.3 the stats boundary,
 §13 search parity); this file records open work only. Fork point 0.6.26; branch
-`smallscope`; fork version 0.6.52 (`cps/constants.py`); suite 113 tests.
+`smallscope`; fork version 0.6.55 (`cps/constants.py`); suite 121 tests.
 
 **Parity lane (2026-09-29):** the web reading room, against Calibre's own Content
 Server (`src/calibre/srv` in the reference clone). The read paths are
@@ -196,6 +196,18 @@ program").
       their handles in place on True, while the shared `quarry()` cache
       keeps rebuilding so the grid's identity-keyed entity maps re-derive.
       **Shipped 0.6.52 (2026-12-20)**: suite 113 green. Size S.
+- [x] **cquarry 3.21.1 adoption and the detail page's custom columns** (Carrel
+      tracker #11). The pin and the runtime move from 2.19.2 to 3.21.1.
+      `build_detail` now carries the custom columns, which the detail page had
+      silently dropped since it left the ORM, and the browser reader checks a
+      device position with `collapse_cfi()` before opening at it.
+      **Shipped 0.6.55 (2027-01-01)**: suite 121 green. Size S.
+- [ ] **Reader surfaces with nothing to show yet** (Carrel tracker #11, recorded
+      2027-01-01). cquarry can already read annotations for export, entity
+      notes, the per-book `data/` files, Calibre's full-text index and a book's
+      OPF. The library holds no annotations, no notes, no `data/` files and an
+      empty index, and nothing asks for an OPF, so none of them is built.
+      Reopen each one when its data exists.
 - [x] **Known search divergences pending cquarry fixes** (logged 2026-12-18,
       from the cquarry 9.21 parity audit): the search bar evaluates through
       cquarry's SearchEngine (spec 13), so three Calibre 9.21 search fixes
@@ -241,13 +253,14 @@ program").
   `books_list` aborts for the seven entity datas (`web.py:920-968`); the
   non-entity datas keep the defaulted id by design (the download page's user
   id among them). The shape rule still matters for anything new you wire up.
-- The cquarry version skew (venv dist-info 1.8.0, editable tree 1.28.3, CI
-  pin v1.28.3) is recorded in Carrel's roadmap with its fix shapes. The
-  2026-11-05 Python 3.15 upgrade destroyed the recorded environment: the
-  old venv is gone and the runtime resolves user-site cquarry 1.29.0.
-  Re-verify the three places (venv dist-info, editable tree, CI pin)
-  whenever Carrel's runtime or venv is rebuilt.
+- cquarry's version lives in two places that drift apart: the CI pin and the
+  deployment venv. Moving the pin does not touch the venv; 0.6.53 and 0.6.54
+  ran on 2.18.0 there while CI tested 2.19.2. Upgrade the venv in the same
+  release and read the version back.
+- cquarry's template evaluator covers plain fields and four functions. Anything
+  else, `select()` included, renders the raw value, so `_composite_text`
+  resolves `{identifiers:select(key)}` itself and leaves other functions blank.
 - The stats-metrics tripwire lives in Carrel spec 12.3 (a fourth library-metrics
   consumer triggers the headless-layer conversation).
-- The 1.0.0 gates are the five sign-off boxes in Carrel's roadmap; this file adds
+- The 1.0.0 gates are the sign-off boxes in Carrel's roadmap; this file adds
   none.

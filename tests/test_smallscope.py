@@ -10,6 +10,7 @@
 import hashlib
 import os
 import sqlite3
+import re
 import sys
 import tempfile
 import pathlib
@@ -202,6 +203,50 @@ class SmallscopeTestCase(_ClientCase):
                 "book %d should show %s" % (book_id, state),
             )
             self.assertNotIn("have_read_form", page)
+
+    def _detail_columns(self, book_id):
+        """{column name: text} as the detail page renders them."""
+        page = self.client.get("/book/%d" % book_id).get_data(as_text=True)
+        self.assertNotIn("<script>alert(1)", page)
+        rendered = {}
+        for chunk in page.split('<div class="real_custom_columns">')[1:]:
+            text = re.sub(r"<[^>]+>", " ", chunk.split("</div>", 1)[0])
+            name, _, value = " ".join(text.split()).partition(":")
+            rendered[name] = value.strip()
+        return rendered
+
+    def test_detail_shows_custom_columns(self):
+        # build_detail carried no custom_column_N, so the template's
+        # |length > 0 was false for every column and none ever rendered.
+        columns = self._detail_columns(1)
+        self.assertNotIn("Status", columns)  # the read column has its badge
+        self.assertEqual(columns["Translators"], "Doe, Jane, Ken Liu")
+        self.assertEqual(columns["Date read"], "Jan 16, 2026")
+        self.assertEqual(columns["LCC"], "PS3612 .E3353")
+        self.assertEqual(columns["Stars"], "4")
+        self.assertEqual(columns["Cycle"], "Radch [2]")
+        self.assertIn("kept", columns["Notes"])
+        self.assertEqual(columns["Rereads"], "3")
+        self.assertEqual(columns["Byline"], "by Ann Leckie")
+        # A template function outside cquarry's evaluator shows nothing,
+        # never the unevaluated value.
+        self.assertNotIn("Shouted", columns)
+
+    def test_detail_omits_empty_custom_columns_but_keeps_zero(self):
+        self.assertEqual(
+            self._detail_columns(2),
+            {"Rereads": "0", "Byline": "by Ann Leckie"},
+        )
+
+    def test_detail_honours_the_ignored_columns_setting(self):
+        config.config_columns_to_ignore = "Trans|LCC"
+        try:
+            columns = self._detail_columns(1)
+        finally:
+            config.config_columns_to_ignore = None
+        self.assertNotIn("Translators", columns)
+        self.assertNotIn("LCC", columns)
+        self.assertIn("Cycle", columns)
 
     def test_read_section_is_exactly_the_read_books(self):
         page = self.client.get("/read/stored").get_data(as_text=True)
@@ -835,6 +880,73 @@ class SmallscopeTestCase(_ClientCase):
         self.assertIn("epubcfi(/6/9)", page)
         page = self.client.get("/read/3/epub").get_data(as_text=True)
         self.assertIn('libraryCfi: ""', page)
+
+    def _with_positions(self, rows, check):
+        from unittest import mock
+
+        from cps import reader_state
+
+        quarry = mock.Mock()
+        quarry.get_last_read_positions.return_value = rows
+        with mock.patch.object(reader_state, "_quarry", return_value=quarry):
+            check(reader_state.latest_position)
+
+    def test_latest_position_answers_a_range_with_its_start(self):
+        rows = [
+            {"format": "EPUB", "epoch": 2, "cfi": "epubcfi(/6/4!/4,/2/1:3,/6/1:9)"},
+            {"format": "EPUB", "epoch": 1, "cfi": "epubcfi(/6/2)"},
+        ]
+        self._with_positions(
+            rows,
+            lambda latest: self.assertEqual(
+                latest(1, "EPUB"), "epubcfi(/6/4!/4/2/1:3)"
+            ),
+        )
+
+    def test_latest_position_omits_an_invalid_fragment(self):
+        # The newest row decides: an older one would silently reopen the book
+        # somewhere the reader has already left.
+        for bad in ("epubcfi(/6/4", "/6/4", "epubcfi(/6/4)tail", "page 12", 7):
+            rows = [
+                {"format": "EPUB", "epoch": 2, "cfi": bad},
+                {"format": "EPUB", "epoch": 1, "cfi": "epubcfi(/6/2)"},
+                {"format": "KEPUB", "epoch": 3, "cfi": "epubcfi(/6/8)"},
+            ]
+
+            def check(latest):
+                self.assertIsNone(latest(1, "EPUB"), bad)
+                self.assertEqual(latest(1, "KEPUB"), "epubcfi(/6/8)")
+
+            self._with_positions(rows, check)
+
+    def test_browser_bookmark_beats_the_device_position(self):
+        from cps import ub as ub_mod
+
+        with app.app_context():
+            owner = (
+                ub_mod.session.query(ub_mod.User)
+                .filter(ub_mod.User.name == "admin")
+                .one()
+            )
+            ub_mod.session.add(
+                ub_mod.Bookmark(
+                    user_id=owner.id,
+                    book_id=1,
+                    format="EPUB",
+                    bookmark_key="epubcfi(/6/2)",
+                )
+            )
+            ub_mod.session.commit()
+        try:
+            page = self.client.get("/read/1/epub").get_data(as_text=True)
+            self.assertIn('bookmark: "epubcfi(/6/2)"', page)
+            self.assertIn('libraryCfi: ""', page)
+        finally:
+            with app.app_context():
+                ub_mod.session.query(ub_mod.Bookmark).filter(
+                    ub_mod.Bookmark.book_id == 1
+                ).delete()
+                ub_mod.session.commit()
 
     def test_continue_reading_row_is_retired(self):
         # last_read_positions' only writer in this library is the desktop

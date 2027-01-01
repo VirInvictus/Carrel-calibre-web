@@ -2286,7 +2286,6 @@ def show_book(book_id):
             entry.languages[lang_index].language_name = isoLanguages.get_language_name(
                 get_locale(), entry.languages[lang_index].lang_code
             )
-        cc = calibre_db.get_cc_columns(config, filter_config_custom_read=True)
         book_in_shelves = []
         shelves = (
             ub.session.query(ub.BookShelf).filter(ub.BookShelf.book_id == book_id).all()
@@ -2314,7 +2313,7 @@ def show_book(book_id):
         return render_title_template(
             "detail.html",
             entry=entry,
-            cc=cc,
+            cc=entry.custom_columns,
             is_xhr=request.headers.get("X-Requested-With") == "XMLHttpRequest",
             title=entry.title,
             books_shelfs=book_in_shelves,

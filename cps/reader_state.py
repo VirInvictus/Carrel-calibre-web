@@ -84,8 +84,10 @@ def latest_position(book_id, book_format=None):
     Feeds the browser reader's position sync: when the reader has no
     bookmark of its own, the device-recorded position opens the book.
     Rows whose format matches win; otherwise the latest row overall
-    answers. Never raises: a broken extractor costs the position, not
-    the reader page.
+    answers. A range answers with its start, and a stored value that is not
+    a complete CFI answers None, so the reader opens at the beginning
+    instead of failing on it. Never raises: a broken extractor costs the
+    position, not the reader page.
     """
     try:
         positions = _quarry().get_last_read_positions(book_id)
@@ -97,4 +99,13 @@ def latest_position(book_id, book_format=None):
     fmt = (book_format or "").upper()
     matching = [r for r in positions if (r.get("format") or "").upper() == fmt]
     pool = matching or positions
-    return max(pool, key=lambda r: r.get("epoch") or 0).get("cfi") or None
+    cfi = max(pool, key=lambda r: r.get("epoch") or 0).get("cfi")
+    if not cfi:
+        return None
+    from cquarry.annotations import collapse_cfi
+
+    try:
+        return collapse_cfi(cfi)
+    except (TypeError, ValueError) as ex:
+        log.warning("Unusable stored position for book %s: %s", book_id, ex)
+        return None

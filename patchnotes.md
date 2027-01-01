@@ -1,5 +1,28 @@
 # Patchnotes (Carrel-calibre-web)
 
+## Show custom columns on the book page and adopt cquarry 3.21.1 (2027-01-01, 0.6.55)
+
+Carrel #11. The cquarry pin moves from 2.19.2 to 3.21.1.
+
+- **Custom columns are back on the book page.** They vanished without an error
+  when the page moved off the ORM: the template asked each book for
+  `custom_column_N`, and the new book object had none. Every datatype renders
+  again, and the page no longer asks the ORM which columns exist. The reading
+  status keeps its own badge, and the "columns to ignore" setting still applies.
+- **Composite columns show too.** The ORM lookup skipped them. A column defined
+  as `{identifiers:select(lcc)}` shows the call number. A template that needs a
+  function cquarry does not evaluate shows nothing, never the raw value.
+- **The reader checks a device position before using it.** With no browser
+  bookmark, the EPUB reader opens where a device left off. A stored range now
+  opens at its start, and a damaged value opens the book at the beginning. A
+  browser bookmark still wins, and the newest position for the format still
+  decides.
+- **Not built.** Annotation export, entity notes, `data/` files, full-text search
+  and OPF download have no data in this library yet. The roadmap says what
+  reopens each one.
+
+Suite: 121 tests OK.
+
 ## The reference-expansion regex screen (2026-12-28, 0.6.54)
 
 Carrel #19 adoption: the cquarry CI pin moves v2.18.0 -> v2.19.2,

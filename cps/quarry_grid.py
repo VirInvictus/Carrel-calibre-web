@@ -17,6 +17,7 @@
 # template grows a new attribute, grow the proxy here — never reintroduce
 # the ORM on these pages.
 
+import re
 import types
 from datetime import datetime
 
@@ -474,6 +475,80 @@ class _DetailIdentifier:
         return self._link[1] if self._link else self.val
 
 
+# The one template function Calibre's own identifier columns use. cquarry's
+# scoped evaluator does not carry it and would render the whole mapping.
+_IDENTIFIER_TEMPLATE = re.compile(r"\{identifiers:select\(\s*([^(){},]+?)\s*\)\}")
+_TEMPLATE_FUNCTION = re.compile(r"\{[^{}]*:[^{}]*\(|^\s*(?:program|python):", re.I)
+
+
+def _composite_text(quarry_db, row, column):
+    """A composite column's text, or "" where its template is out of reach."""
+    template = (column.get("display") or {}).get("composite_template") or ""
+    selected = _IDENTIFIER_TEMPLATE.fullmatch(template.strip())
+    if selected:
+        return (row["identifiers"] or {}).get(selected[1], "")
+    if _TEMPLATE_FUNCTION.search(template):
+        return ""
+    value = quarry_db.field(row["id"], "#" + column["label"])
+    return ", ".join(value) if isinstance(value, list) else value
+
+
+def _column_values(quarry_db, row, column):
+    """One column's values for one book, in the shape detail.html loops over."""
+    location = "#" + column["label"]
+    datatype = column["datatype"]
+    if datatype == "composite":
+        value = _composite_text(quarry_db, row, column)
+    else:
+        value = quarry_db.field(row["id"], location)
+    if datatype == "datetime":
+        try:
+            value = datetime.fromisoformat(value)
+        except (TypeError, ValueError):
+            return []
+        if value.year <= 101:  # Calibre's undefined date
+            return []
+    if datatype == "rating" and value is not None:
+        value *= 2  # field() answers in stars; the template halves Calibre's scale
+    values = value if isinstance(value, list) else [value]
+    extra = (
+        quarry_db.field(row["id"], location + "_index")
+        if datatype == "series"
+        else None
+    )
+    return [
+        types.SimpleNamespace(value=v, extra=extra)
+        for v in values
+        if v is not None and v != ""
+    ]
+
+
+def _custom_columns(quarry_db, row):
+    """(columns, {custom_column_N: values}) for the detail page.
+
+    Honours the two settings the ORM lookup honoured: the read column has its
+    own badge, and config_columns_to_ignore hides columns by name.
+    """
+    ignore = config.config_columns_to_ignore
+    columns, values = [], {}
+    for column in sorted(
+        quarry_db.get_custom_columns().values(), key=lambda c: c["id"]
+    ):
+        if column["mark_for_delete"] or column["id"] == config.config_read_column:
+            continue
+        if ignore and re.match(ignore, column["name"]):
+            continue
+        columns.append(
+            types.SimpleNamespace(
+                id=column["id"], name=column["name"], datatype=column["datatype"]
+            )
+        )
+        values["custom_column_%d" % column["id"]] = _column_values(
+            quarry_db, row, column
+        )
+    return columns, values
+
+
 def build_detail(book_id):
     """Precompute everything detail.html needs, from cquarry calls.
 
@@ -481,7 +556,8 @@ def build_detail(book_id):
     detail.html renders (id, title, data, comments, languages with
     display names, ordered_authors with ids, identifiers with URLs and
     labels, publishers, tags, series, rating, pubdate datetime,
-    reader_list, audio_entries), or None for unknown books. All data is
+    reader_list, audio_entries, custom_columns with a custom_column_N per
+    column), or None for unknown books. All data is
     precomputed here; the template just reads. read_status,
     read_status_label, and is_archived are placeholders: the routes own
     that truth (the enum read column, the app DB's archive flag) and
@@ -560,6 +636,8 @@ def build_detail(book_id):
         # page's formatdate filter dies on None.
         pubdate = _dt(101, 1, 1)
 
+    custom_columns, custom_values = _custom_columns(quarry_db, row)
+
     return types.SimpleNamespace(
         id=row["id"],
         title=row["title"],
@@ -590,6 +668,8 @@ def build_detail(book_id):
         read_status_label=None,
         is_archived=False,
         path=row["path"],
+        custom_columns=custom_columns,
+        **custom_values,
     )
 
 
