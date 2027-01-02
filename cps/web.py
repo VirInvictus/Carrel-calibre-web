@@ -22,8 +22,8 @@ import os
 import json
 import mimetypes
 import chardet  # dependency of requests
-import copy
 from importlib.metadata import metadata
+from types import SimpleNamespace
 
 from flask import (
     Blueprint,
@@ -1163,9 +1163,15 @@ def author_list():
         char_list = query_char_list(db.Authors.sort, db.books_authors_link)
         # If not creating a copy, readonly databases can not display authornames with "|" in it as changing the name
         # starts a change session
-        author_copy = copy.deepcopy(entries)
-        for entry in author_copy:
-            entry.Authors.name = unpipe_author(entry.Authors.name)
+        author_copy = [
+            (
+                SimpleNamespace(
+                    id=author.id, name=unpipe_author(author.name), sort=author.sort
+                ),
+                count,
+            )
+            for author, count in entries
+        ]
         return render_title_template(
             "list.html",
             entries=author_copy,
@@ -1304,7 +1310,9 @@ def series_list():
             if no_series_count:
                 entries.append([db.Category(_("None"), "-1"), no_series_count])
             entries = sorted(
-                entries, key=lambda x: x[0].name.lower(), reverse=not order_no
+                entries,
+                key=lambda x: (getattr(x[0], "sort", None) or x[0].name).lower(),
+                reverse=not order_no,
             )
             return render_title_template(
                 "list.html",
@@ -1639,9 +1647,10 @@ def serve_book(book_id, book_format, anyname):
 @login_required_if_no_ano
 @download_required
 def download_link(book_id, book_format, anyname):
-    if "kindle" in request.headers.get("User-Agent").lower():
+    user_agent = request.headers.get("User-Agent", "").lower()
+    if "kindle" in user_agent:
         client = "kindle"
-    elif "Kobo" in request.headers.get("User-Agent").lower():
+    elif "kobo" in user_agent:
         client = "kobo"
     else:
         client = ""

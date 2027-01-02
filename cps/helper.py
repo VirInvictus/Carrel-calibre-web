@@ -1422,10 +1422,16 @@ def get_download_link(book_id, book_format, client):
         file_name = row["title"]
         if len(row["authors"]) > 0:
             file_name = file_name + " - " + row["authors"][0]
+        original_name = file_name
         file_name = get_valid_filename(
-            file_name, replace_whitespace=False, force_unidecode=True
+            original_name, replace_whitespace=False, force_unidecode=True
         )
-        quoted_file_name = file_name if client == "kindle" else quote(file_name)
+        if client == "kindle":
+            quoted_file_name = file_name
+        else:
+            quoted_file_name = quote(
+                get_valid_filename(original_name, replace_whitespace=False)
+            )
         headers = Headers()
         headers["Content-Type"] = mimetypes.types_map.get(
             "." + book_format, "application/octet-stream"

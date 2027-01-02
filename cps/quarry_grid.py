@@ -475,32 +475,13 @@ class _DetailIdentifier:
         return self._link[1] if self._link else self.val
 
 
-# The one template function Calibre's own identifier columns use. cquarry's
-# scoped evaluator does not carry it and would render the whole mapping.
-_IDENTIFIER_TEMPLATE = re.compile(r"\{identifiers:select\(\s*([^(){},]+?)\s*\)\}")
-_TEMPLATE_FUNCTION = re.compile(r"\{[^{}]*:[^{}]*\(|^\s*(?:program|python):", re.I)
-
-
-def _composite_text(quarry_db, row, column):
-    """A composite column's text, or "" where its template is out of reach."""
-    template = (column.get("display") or {}).get("composite_template") or ""
-    selected = _IDENTIFIER_TEMPLATE.fullmatch(template.strip())
-    if selected:
-        return (row["identifiers"] or {}).get(selected[1], "")
-    if _TEMPLATE_FUNCTION.search(template):
-        return ""
-    value = quarry_db.field(row["id"], "#" + column["label"])
-    return ", ".join(value) if isinstance(value, list) else value
-
-
 def _column_values(quarry_db, row, column):
     """One column's values for one book, in the shape detail.html loops over."""
     location = "#" + column["label"]
     datatype = column["datatype"]
-    if datatype == "composite":
-        value = _composite_text(quarry_db, row, column)
-    else:
-        value = quarry_db.field(row["id"], location)
+    value = quarry_db.field(row["id"], location)
+    if datatype == "composite" and isinstance(value, list):
+        value = ", ".join(value)
     if datatype == "datetime":
         try:
             value = datetime.fromisoformat(value)

@@ -15,9 +15,20 @@
 #
 #  You should have received a copy of the GNU General Public License
 #  along with this program. If not, see <http://www.gnu.org/licenses/>.
-import re
+
+# Upstream 5b0d3012: two index walks instead of a regex over the whole string.
+_ZERO_WIDTH = {"\x00", "\u200b", "\u200c", "\u200d", "\ufeff"}
+
+
+def _strippable(char):
+    return char.isspace() or char in _ZERO_WIDTH
 
 
 def strip_whitespaces(text):
-    return re.sub(r"(^[\s\u200B-\u200D\ufeff]+)|([\s\u200B-\u200D\ufeff]+$)","", text)
+    start, end = 0, len(text)
+    while start < end and _strippable(text[start]):
+        start += 1
+    while end > start and _strippable(text[end - 1]):
+        end -= 1
+    return text[start:end]
 

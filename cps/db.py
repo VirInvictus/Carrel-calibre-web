@@ -449,7 +449,9 @@ class Books(Base):
 
     @property
     def atom_timestamp(self):
-        return self.timestamp.strftime('%Y-%m-%dT%H:%M:%S+00:00') or ''
+        # atom:updated is the last change, not the date added (upstream ab17992e)
+        stamp = self.last_modified or self.timestamp
+        return stamp.strftime('%Y-%m-%dT%H:%M:%S+00:00') if stamp else ''
 
 
 class CustomColumns(Base):
@@ -916,11 +918,13 @@ class CalibreDB:
     def order_authors(self, entries, list_return=False, combined=False):
         for entry in entries:
             if combined:
-                sort_authors = entry.Books.author_sort.split('&')
+                author_sort = entry.Books.author_sort
                 authors_list = entry.Books.authors
             else:
-                sort_authors = entry.author_sort.split('&')
+                author_sort = entry.author_sort
                 authors_list = entry.authors
+            # author_sort is nullable in Calibre's schema (upstream 9fa67289)
+            sort_authors = author_sort.split('&') if author_sort else []
 
             # Create dictionary for O(1) lookup instead of nested loops
             authors_by_sort = {}

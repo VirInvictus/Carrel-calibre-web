@@ -102,7 +102,11 @@ def feed_index():
 @opds.route("/opds/osd")
 @requires_basic_auth_if_no_ano
 def feed_osd():
-    return render_xml_template("osd.xml", lang="en-EN")
+    response = render_xml_template("osd.xml", lang="en-EN")
+    response.headers["Content-Type"] = (
+        "application/opensearchdescription+xml; charset=utf-8"
+    )
+    return response
 
 
 # @opds.route("/opds/search", defaults={'query': ""})
@@ -599,7 +603,7 @@ def feed_shelf(book_id):
 def opds_download_link(book_id, book_format):
     if not auth.current_user().role_download():
         return abort(401)
-    client = "kobo" if "Kobo" in request.headers.get("User-Agent") else ""
+    client = "kobo" if "Kobo" in request.headers.get("User-Agent", "") else ""
     return get_download_link(book_id, book_format.lower(), client)
 
 
@@ -635,7 +639,17 @@ def get_database_stats():
 
 @opds.route("/opds/thumb_240_240/<book_id>")
 @opds.route("/opds/cover_240_240/<book_id>")
+@requires_basic_auth_if_no_ano
+def feed_get_cover_medium(book_id):
+    return get_book_cover(book_id, constants.COVER_THUMBNAIL_MEDIUM)
+
+
 @opds.route("/opds/cover_90_90/<book_id>")
+@requires_basic_auth_if_no_ano
+def feed_get_cover_small(book_id):
+    return get_book_cover(book_id, constants.COVER_THUMBNAIL_SMALL)
+
+
 @opds.route("/opds/cover/<book_id>")
 @requires_basic_auth_if_no_ano
 def feed_get_cover(book_id):

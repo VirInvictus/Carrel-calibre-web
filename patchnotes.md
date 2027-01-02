@@ -1,5 +1,35 @@
 # Patchnotes (Carrel-calibre-web)
 
+## Port the calibre-web 0.6.27 and 0.6.28 fixes Carrel needs (2027-01-01, 0.6.57)
+
+The base stays at calibre-web 0.6.26. Upstream 0.6.28 rebuilt every template on
+Bootstrap 5, so this takes the fixes that reach a page Carrel serves and leaves
+the rest.
+
+- **Downloads work without a User-Agent.** A client that sent none got a 500
+  from `/download` and the OPDS download route (upstream 1a00f70e).
+- **Downloaded files keep their accents.** "Les Misérables" arrives under that
+  name. Older clients and Kindles still get the plain ASCII one (47625a61).
+- **OPDS serves thumbnails on its thumbnail routes.** They sent the full cover.
+  A book with no generated thumbnail still falls back to it (7b3f8770).
+- **OPDS details.** The ORM feeds' "updated" is now the last change, not the date
+  added. The OpenSearch description has its own content type, and an unsigned
+  request no longer breaks the login limiter (ab17992e, 45efd74d, 36a7ff19).
+- **The series list sorts by the sort field,** so "The Broken Earth" files under
+  B (1134f54b).
+- **The author page loads faster.** It no longer deep-copies every author
+  (9d0edaa0). It took about half as long against the real library.
+- **Safer details.** Author and series names are escaped in two more templates, a
+  new encryption key file is readable only by its owner, and a book with no
+  author sort no longer raises (a07affbd, 08877896, 0959f84f, 9fa67289).
+- **Dependencies with published advisories are updated:** tornado 6.6,
+  cryptography 50, pypdf 7, requests 2.33, certifi and bleach 6.4. One bleach
+  advisory has no fix yet. It affects `linkify()`, which Carrel never calls.
+- **cquarry 3.22.0 (Carrel #34).** `#lcc:true` finds only the books with a call
+  number, and the book page reads the same value. The local workaround is gone.
+
+Suite: 135 tests OK.
+
 ## Keep stock Bootstrap colours and low-contrast text off the page (2027-01-01, 0.6.56)
 
 Vendors the stylesheet from Carrel 0.9.13 (Carrel #23, #24 and #31). No Python

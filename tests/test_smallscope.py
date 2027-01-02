@@ -2438,5 +2438,237 @@ class TestUpstreamSecurityPins(_ClientCase):
         self.assertEqual(2, source.count('app_db_path.replace("\'", "\'\'")'))
 
 
+class TestUpstreamFixes0657(_ClientCase):
+    """Fixes ported from calibre-web 0.6.27 and 0.6.28 (fork 0.6.57)."""
+
+    AUTH = {"Authorization": "Basic YWRtaW46YWRtaW4xMjM="}
+
+    def _book_one(self, **columns):
+        """Set columns on book 1 and restore them when the test ends."""
+        names = list(columns)
+        con = sqlite3.connect(DBPATH)
+        try:
+            old = con.execute(
+                "SELECT %s FROM books WHERE id=1" % ",".join(names)
+            ).fetchone()
+            self._write_book_one(con, names, columns.values())
+        finally:
+            con.close()
+
+        def restore():
+            con = sqlite3.connect(DBPATH)
+            try:
+                self._write_book_one(con, names, old)
+            finally:
+                con.close()
+
+        self.addCleanup(restore)
+
+    @staticmethod
+    def _write_book_one(con, names, values):
+        con.execute(
+            "UPDATE books SET %s WHERE id=1" % ",".join(n + "=?" for n in names),
+            tuple(values),
+        )
+        con.commit()
+
+    def _serve(self, filename, payload=b"BYTES"):
+        book_dir = pathlib.Path(LIB) / "a" / "b (1)"
+        book_dir.mkdir(parents=True, exist_ok=True)
+        target = book_dir / filename
+        target.write_bytes(payload)
+        self.addCleanup(target.unlink)
+
+    def test_downloads_survive_a_missing_user_agent(self):
+        self._serve("x.epub")
+        client = app.test_client()
+        client.environ_base.pop("HTTP_USER_AGENT", None)
+        response = client.get("/download/1/epub")
+        self.assertNotIn("User-Agent", response.request.headers)
+        self.assertEqual(response.status_code, 200)
+
+    def test_download_filename_keeps_accents_with_an_ascii_fallback(self):
+        self._serve("x.epub")
+        from cps import helper
+
+        row = {"title": "Les Misérables", "authors": ["Zoë"], "path": "a/b (1)"}
+        from unittest import mock
+
+        with mock.patch("cps.library_cache.quarry") as quarry:
+            quarry().get_book.return_value = row
+            quarry().get_formats.return_value = {"EPUB": {"name": "x"}}
+            with mock.patch.object(helper, "do_download_file") as serve:
+                with app.test_request_context("/"):
+                    helper.get_download_link(1, "epub", "")
+                    helper.get_download_link(1, "epub", "kindle")
+        browser, kindle = [
+            call.args[4]["Content-Disposition"] for call in serve.call_args_list
+        ]
+        self.assertIn('filename="Les Miserables - Zoe.epub"', browser)
+        self.assertIn(
+            "filename*=UTF-8''Les%20Mis%C3%A9rables%20-%20Zo%C3%AB.epub", browser
+        )
+        self.assertIn("filename*=UTF-8''Les Miserables - Zoe.epub", kindle)
+
+    def test_opds_thumbnail_routes_ask_for_thumbnails(self):
+        from unittest import mock
+
+        from cps import constants, opds as opds_module
+
+        wanted = {
+            "/opds/thumb_240_240/1": (constants.COVER_THUMBNAIL_MEDIUM,),
+            "/opds/cover_240_240/1": (constants.COVER_THUMBNAIL_MEDIUM,),
+            "/opds/cover_90_90/1": (constants.COVER_THUMBNAIL_SMALL,),
+            "/opds/cover/1": (),
+        }
+        for path, resolution in wanted.items():
+            with mock.patch.object(
+                opds_module, "get_book_cover", return_value="cover"
+            ) as cover:
+                self.assertEqual(
+                    self.client.get(path, headers=self.AUTH).status_code, 200, path
+                )
+            self.assertEqual(cover.call_args.args[1:], resolution, path)
+
+    def test_opds_feed_links_the_thumbnail_route(self):
+        self._book_one(has_cover=1)
+        feed = self.client.get("/opds/new", headers=self.AUTH).get_data(as_text=True)
+        self.assertRegex(
+            feed, r'href="/opds/(thumb|cover)_240_240/1" rel="[^"]+/thumbnail"'
+        )
+        self.assertRegex(feed, r'href="/opds/cover/1" rel="[^"]+/image"')
+
+    def test_opensearch_description_has_its_own_type(self):
+        response = self.client.get("/opds/osd", headers=self.AUTH)
+        self.assertEqual(response.mimetype, "application/opensearchdescription+xml")
+
+    def test_orm_atom_stamp_is_the_last_change(self):
+        import datetime
+
+        from cps import db
+
+        book = db.Books.__new__(db.Books)
+        db.Books.__init__(
+            book,
+            "T",
+            "T",
+            "A",
+            datetime.datetime(2026, 1, 2),
+            None,
+            "1.0",
+            datetime.datetime(2026, 5, 6),
+            "p",
+            0,
+            None,
+            None,
+        )
+        self.assertEqual(book.atom_timestamp, "2026-05-06T00:00:00+00:00")
+        book.last_modified = None
+        self.assertEqual(book.atom_timestamp, "2026-01-02T00:00:00+00:00")
+
+    def test_order_authors_accepts_a_missing_author_sort(self):
+        from types import SimpleNamespace
+
+        author = SimpleNamespace(id=1, name="Ann Leckie", sort="Leckie, Ann")
+        entry = SimpleNamespace(id=1, author_sort=None, authors=[author])
+        with app.test_request_context("/"):
+            ordered = calibre_db.order_authors([entry])
+        self.assertEqual(ordered, [author])
+
+    def test_limiter_key_accepts_an_anonymous_request(self):
+        import base64
+
+        from cps.main import request_username
+
+        with app.test_request_context("/opds"):
+            self.assertEqual(request_username(), "")
+        token = base64.b64encode(b"reader:pw").decode()
+        with app.test_request_context(
+            "/opds", headers={"Authorization": "Basic " + token}
+        ):
+            self.assertEqual(request_username(), "reader")
+
+    def test_new_encryption_key_is_private(self):
+        from cps.config_sql import get_encryption_key
+
+        with tempfile.TemporaryDirectory() as folder:
+            key, error = get_encryption_key(folder)
+            self.assertFalse(error)
+            path = os.path.join(folder, ".key")
+            self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
+            self.assertEqual(get_encryption_key(folder)[0], key)
+
+    def test_names_are_escaped_in_the_author_and_basic_pages(self):
+        env = app.jinja_env
+        for name, call in (
+            ("author.html", "alt=author.name"),
+            ("basic_detail.html", "entry.series[0].name"),
+        ):
+            source = env.loader.get_source(env, name)[0]
+            start = source.index(call)
+            self.assertNotIn("|safe", source[start : source.index("}}", start)], name)
+
+    def test_strip_whitespaces_matches_the_regex_it_replaced(self):
+        from cps.string_helper import strip_whitespaces
+
+        for raw, want in (
+            ("  a b \t\n", "a b"),
+            ("\u200b\ufeff x\u200d", "x"),
+            ("in\u200bside", "in\u200bside"),
+            (" \u200b ", ""),
+            ("", ""),
+        ):
+            self.assertEqual(strip_whitespaces(raw), want, repr(raw))
+
+    def test_series_list_sorts_by_the_sort_field(self):
+        user = ub.session.query(ub.User).filter(ub.User.name == "admin").one()
+        before = user.view_settings
+        self.addCleanup(
+            lambda: (setattr(user, "view_settings", before), ub.session.commit())
+        )
+        user.set_view_property("series", "series_view", "list")
+        page = self.client.get("/series").get_data(as_text=True)
+        # "The Broken Earth" files under B, ahead of "Dune Chronicles".
+        names = re.findall(r'id="list_\d+"[^>]*>\s*([^<]+?)\s*<', page)
+        self.assertEqual(names[:2], ["The Broken Earth", "Dune Chronicles"])
+
+    def test_author_list_shows_every_author(self):
+        page = self.client.get("/author").get_data(as_text=True)
+        names = re.findall(r'id="list_\d+"[^>]*>\s*([^<]+?)\s*<', page)
+        self.assertEqual(
+            sorted(names), ["Ann Leckie", "Frank Herbert", "Steven Erikson"]
+        )
+
+    def test_lcc_search_and_detail_agree(self):
+        # Carrel #34: book 1 has an LCC; book 3 gets only a StoryGraph id.
+        con = sqlite3.connect(DBPATH)
+        try:
+            con.execute(
+                "INSERT INTO identifiers (book,type,val) VALUES (3,'storygraph','sg-3')"
+            )
+            con.commit()
+        finally:
+            con.close()
+
+        def restore():
+            con = sqlite3.connect(DBPATH)
+            con.execute("DELETE FROM identifiers WHERE book=3 AND type='storygraph'")
+            con.commit()
+            con.close()
+
+        self.addCleanup(restore)
+        from cps.library_cache import quarry
+
+        with app.test_request_context("/"):
+            db = quarry()
+            self.assertEqual(db.search("#lcc:true"), {1})
+            self.assertEqual(db.search("#lcc:false"), {2, 3, 4})
+            self.assertEqual(db.search("#shouted:true"), set())
+        for book_id in (1, 2, 3, 4):
+            page = self.client.get("/book/%d" % book_id).get_data(as_text=True)
+            self.assertEqual("PS3612 .E3353" in page, book_id == 1, book_id)
+            self.assertNotIn("Shouted", page)
+
+
 if __name__ == "__main__":
     unittest.main()
