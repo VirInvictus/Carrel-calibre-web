@@ -6,11 +6,11 @@
    total would be misleading beside a filtered grid. #}
 {% if lib_stats and page == 'newest' %}
   <div class="masthead">
-    <span><b>{{ lib_stats.totals.books }}</b> books</span>
-    <span><b>{{ lib_stats.totals.authors }}</b> authors</span>
-    <span><b>{{ lib_stats.totals.series }}</b> series</span>
+    <span><b>{{ '{:,}'.format(lib_stats.totals.books) }}</b> books</span>
+    <span><b>{{ '{:,}'.format(lib_stats.totals.authors) }}</b> authors</span>
+    <span><b>{{ '{:,}'.format(lib_stats.totals.series) }}</b> series</span>
     <span><b>{{ lib_stats.readouts.rated.pct }}%</b> rated</span>
-    <span>busiest hour <b>{{ lib_stats.peak_hour.label }}:00</b> ({{ lib_stats.peak_hour.value }})</span>
+    <span>busiest hour <b>{{ lib_stats.peak_hour.label }}:00</b> ({{ '{:,}'.format(lib_stats.peak_hour.value) }})</span>
     <span><a href="{{ url_for('statistics.show_statistics') }}">all statistics &rarr;</a></span>
   </div>
 {% endif %}

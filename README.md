@@ -4,7 +4,7 @@ A fork of [calibre-web](https://github.com/janeczku/calibre-web) turned into a
 single-user reading room for one curated Calibre library.
 
 A carrel is a private desk in a library. That is the whole design brief: no
-accounts, no sharing, no dashboard. One reader, 7,000 books, and an interface
+accounts, no sharing, no dashboard. One reader, 12,000 books, and an interface
 that gets out of the way.
 
 **This repository holds the code.** The contract, the theme source, and the
@@ -31,15 +31,15 @@ database around the attempts.
 hands it to FTS5 as a phrase, so every field-prefixed query matches as literal
 text and finds nothing. Carrel evaluates through
 [cquarry](https://github.com/VirInvictus/cquarry)'s stdlib port of
-Calibre's expression parser. Measured against the live library:
+Calibre's expression parser. Measured against the live library on 2027-01-01:
 
 | query | upstream | Carrel |
 | --- | --- | --- |
-| `author:"King"` | 0 | 55 |
-| `title:Dune` | 0 | 11 |
-| `tags:Fic.Fantasy` | 0 | 1368 |
-| `rating:>=4` | 0 | 130 |
-| `#audience:Rin` | 0 | 244 |
+| `author:"King"` | 0 | 100 |
+| `title:Dune` | 0 | 12 |
+| `tags:Fic.Fantasy` | 0 | 2186 |
+| `rating:>=4` | 0 | 133 |
+| `#audience:Rin` | 0 | 377 |
 | `author:King AND title:Tower` | 0 | 1 |
 
 Field prefixes, boolean logic, grouping, hierarchical tags, custom columns and
@@ -65,8 +65,8 @@ construction.
 **A category browser over the dot taxonomy.** Only leaf tags are assigned in
 this library (`Fic.Fantasy.Epic.Gods` exists; `Fic.Fantasy` does not), so every
 path prefix becomes a browsable node that accumulates its descendants. The
-counts match the search engine exactly: Fic 3440, Fic.Fantasy 1368, NonFic
-3004.
+counts match the search engine exactly: Fic 6349, Fic.Fantasy 2186, NonFic
+4810.
 
 **OPDS.** Every non-browser device reaches the room through the OPDS catalog
 at `/opds`, and the feeds speak the same cquarry-backed data layer as the web
@@ -76,16 +76,20 @@ cut surfaces (Hot Books, Discover, Top Rated) are sealed exactly like their
 web siblings. The Calibre-Companion JSON handshake keeps its upstream shape.
 
 **Ctrl-K.** A fuzzy jumper over every wing, author, series, category and page,
-6,975 destinations for this library, cached on the database's mtime and the
+10,196 destinations for this library, cached on the database's mtime and the
 library's identity UUID. Type
 something that is not a destination and it offers to search for it instead, so
 one keystroke reaches both.
 
 ![The command palette](docs/screenshots/palette.png)
 
-**Statistics** computed live from `metadata.db`. Axes with a real distribution
-get ranked ledgers; degenerate ones (2% rated, 98% unread, 96% one source) get
-a single readout line each, because a chart of one slice looks broken.
+**Statistics** over the whole library: a calendar of every day books arrived, an
+hour-by-weekday grid, a column for each publication year back to 1900 and the
+centuries before it, genres across the decades, call numbers from A to Z, page
+lengths, translators, series missing one number, and how many years the unread
+pile would take. Linked rows open exactly the books they count. An axis with only
+one real value, such as ratings (1% of books), gets a line of text instead of a
+chart.
 
 ![Statistics](docs/screenshots/stats.png)
 
@@ -133,11 +137,12 @@ or `just serve` from the Carrel repo, which is the same command.
 ~/.local/share/carrel/venv/bin/python -m unittest discover -s tests
 ```
 
-86 tests in a few seconds, against a fixture library built from a real Calibre
+149 tests in a few seconds, against a fixture library built from a real Calibre
 schema dump. They cover the enum read column and all four status badges, write
 refusal with checksum proof, the read-only attachment, the disabled routes,
-wing membership, category roll-up, the search grammar, the statistics metrics,
-the reading shelves, the OPDS feeds,
+wing membership, category roll-up, the search grammar, the statistics metrics
+and every search they link to, the Currently Reading shelf, the OPDS feeds,
+downloads, the ported upstream fixes,
 and that every palette destination lands on the thing it names.
 
 The harness does not log in. That is deliberate: every assertion doubles as a
@@ -163,7 +168,8 @@ New code lives in new modules, so the diff against upstream stays legible.
 | `cps/palette.py` | the Ctrl-K index |
 | `cps/series_info.py` | series position, holdings and gaps |
 | `cps/stats.py` | headless metrics for the statistics surfaces |
-| `cps/static/js/` | `palette.js`, `cattree.js`, `keynav.js`, all vanilla |
+| `cps/lcc.py` | Library of Congress class names for the call-number shelf |
+| `cps/static/js/` | `palette.js`, `cattree.js`, `keynav.js`, `stats.js`, all vanilla |
 
 `cps/static/css/kanagawa-dragon.css` is **vendored** from the Carrel repo via
 `just sync-theme`. Never edit it here.
@@ -172,7 +178,9 @@ New code lives in new modules, so the diff against upstream stays legible.
 
 Work only on the `smallscope` branch, cut from upstream tag `0.6.26`. `master`
 tracks upstream and is never committed to. Rebases onto new upstream tags are
-deliberate events, not routine pulls.
+deliberate events, not routine pulls. Upstream 0.6.28 moved to Bootstrap 5, which
+Carrel's stylesheet is not written for, so fixes are ported one at a time
+instead. The last review covered everything up to 0.6.28 (fork 0.6.57).
 
 Upstream code style applies inside upstream files: this is GPL-3.0 third-party
 code, so match what is there rather than imposing personal conventions.
@@ -184,7 +192,8 @@ code, so match what is there rather than imposing personal conventions.
 GPL-3.0, inherited from calibre-web. Upstream's documentation, issue tracker
 and community live at
 [janeczku/calibre-web](https://github.com/janeczku/calibre-web). This fork is a
-personal instance and is not a place to report upstream bugs.
+personal instance and is not a place to report upstream bugs. For bugs in the
+fork itself, see `CONTRIBUTING.md`.
 
 ### support
 

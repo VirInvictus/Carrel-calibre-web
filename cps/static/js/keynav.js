@@ -1,6 +1,6 @@
 /* Carrel keyboard navigation.
 
-   Moving through 7,000 books with a mouse is the wrong shape for a library
+   Moving through 12,000 books with a mouse is the wrong shape for a library
    you actually live in. j/k and the arrows walk the grid, Enter opens, and
    the terminal register the theme already speaks extends to the hands.
 

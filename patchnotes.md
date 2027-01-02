@@ -1,5 +1,20 @@
 # Patchnotes (Carrel-calibre-web)
 
+## Bring the docs up to date and replace upstream's policies (2027-01-01, 0.6.59)
+
+- **`SECURITY.md` and `CONTRIBUTING.md` are this fork's own.** The inherited ones
+  sent reports about Carrel to the calibre-web maintainer. The security page now
+  says plainly that there is no login, and where to report a problem.
+- **The README matches the library.** Search counts, palette size, test count,
+  module list and statistics are current, and all six screenshots are new.
+- **The roadmap lists open work only.** Finished rows stay in git. It adds the
+  upstream review and replacing bleach, which is no longer maintained.
+- **`AGENTS.md` corrected.** The Continue Reading row is gone, the diff sizes are
+  measured again, and the version carriers and upstream policy are written down.
+- **The front page strip uses thousands separators,** like the statistics page.
+
+Suite: 149 tests OK.
+
 ## Rebuild the statistics page around the whole library (2027-01-01, 0.6.58)
 
 Vendors the stylesheet from Carrel 0.9.14.

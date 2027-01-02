@@ -24,12 +24,10 @@ roadmap keeps the contract-side record and the historical fork blocks.
   Carrel's spec 6.2 on 2026-09-11.)
 - Upstream code style applies in upstream files (GPL-3.0 third-party code;
   match what is there, not the personal conventions).
-- The formatter hook is LIVE again (re-registered 2026-09-20 as the local
-  format-on-edit plugin) and reformats Python touched via agent Edit/Write
-  tools, churning whole upstream files and poisoning rebases. **Patch
-  upstream `.py` files via shell (python heredoc) regardless**; the
-  rebase-cleanliness motive stands on its own. Templates, CSS, and our own
-  new modules are fine to edit normally.
+- **Patch upstream `.py` files via shell (a python heredoc), never with an
+  agent's Edit/Write tools.** A format-on-edit hook may be active, and it
+  reformats the whole file, which poisons rebases. Templates, CSS, and our own
+  modules are fine to edit normally.
 
 ## The modules that are ours
 
@@ -44,16 +42,20 @@ Everything Carrel adds lives in its own file, so the upstream diff stays small.
 | `cps/page_count.py` | cached native page counts for the detail page |
 | `cps/wings.py` | Calibre virtual libraries as browse sections |
 | `cps/saved_searches.py` | Calibre saved searches as browse sections (cquarry `search:"Name"` interpolation) |
-| `cps/reader_state.py` | detail-page progress + highlights via cquarry extractors; also the reader's position sync (`latest_position`). The front page's Continue Reading row (0.6.42) retired in 0.6.45: `last_read_positions` only ever held desktop-viewer preview opens here |
+| `cps/reader_state.py` | detail-page progress + highlights via cquarry extractors; also the reader's position sync (`latest_position`) |
 | `cps/categories.py` | the dot taxonomy as a tree, with descendant roll-up |
 | `cps/palette.py` | the Ctrl-K index, emitted as JS |
-| `cps/quarry_grid.py` | the cquarry-backed grid: entry adapters + pagination shim over `list_books()`; also backs the /search results page (SEARCH_SORTS maps the sort header) and the /basic fallback search |
-| `cps/reading_shelf.py` | the front page's Currently Reading shelf and Continue Reading row |
+| `cps/quarry_grid.py` | the cquarry-backed grid: entry adapters + pagination shim over `list_books()`; `build_detail()` and the custom columns on the book page; also backs the /search results page (SEARCH_SORTS maps the sort header) and the /basic fallback search |
+| `cps/reading_shelf.py` | the front page's Currently Reading shelf |
 | `cps/series_info.py` | series position, holdings, gaps |
-| `cps/stats.py` | headless metrics plus the `/statistics` route |
-| `cps/static/js/` | `palette.js`, `cattree.js`, `keynav.js`, vanilla and self-contained |
+| `cps/stats.py` | headless metrics plus the `/statistics` route and the front page strip |
+| `cps/lcc.py` | Library of Congress class and subclass names, for the call-number shelf |
+| `cps/static/js/` | `palette.js`, `cattree.js`, `keynav.js`, `stats.js`, vanilla and self-contained |
 
-All of them cache on `metadata.db`'s mtime **and the library's UUID**, the
+A new module also goes in `CARREL_PY` in `.github/workflows/ci.yml`, or ruff
+never sees it.
+
+The ones that derive anything cache on `metadata.db`'s mtime **and the library's UUID**, the
 idiom `wings.py` established and the cquarry 1.3 adoption generalized
 (mtime-only is the documented degraded mode). Since 0.6.47 the delivery is
 stale-while-revalidate: Calibre desktop touches the mtime every few
@@ -65,14 +67,25 @@ serves stale).
 
 ## Rebase posture
 
-Against upstream tag `0.6.26`, four files carry the fork's mass and will
+Against the 0.6.26 base, four files carry the fork's mass and will
 conflict on any upstream touch: `web.py` (~2100 changed lines),
-`helper.py` (~1000), `opds.py` (~700), and the advsearch deletion in
-`search.py` (~450 lines gone). Budget a session for those. The done-right
-counterexamples: `main.py` (+32 lines, all registrations and seals),
-`constants.py` (one line), `admin.py` (6), `db.py` (36, the two attach
-sites and the enum branch). Rebases onto new upstream tags are deliberate
-events (Carrel spec 3), not routine pulls.
+`helper.py` (~1100), `opds.py` (~700), and the advsearch deletion in
+`search.py` (~450). Budget a session for those. The done-right
+counterexamples: `main.py` (+33 lines, mostly registrations and seals),
+`constants.py` (one line), `admin.py` (6), `db.py` (50, the two attach
+sites, the enum branch and two ported fixes). Rebases onto new upstream tags are
+deliberate events (Carrel spec 3), not routine pulls.
+
+**Upstream 0.6.28 is on Bootstrap 5** and moved its templates into
+`cps/themes/`. Carrel's stylesheet is written against Bootstrap 3, so a rebase
+past 0.6.27 is a project of its own. Until then, read each new tag's commits and
+port what reaches a live surface, with a test and the upstream hash in the
+patchnotes. Reviewed so far: everything up to 0.6.28 (fork 0.6.57).
+
+**Dependencies:** `requirements.txt` floors sit above published advisories.
+Raise them in `pyproject.toml` too, and upgrade the deployment venv in the same
+release. cquarry's pin lives in `ci.yml` and the venv, and the two have drifted
+apart before; read the venv's version back.
 
 ## Things that will bite you
 
@@ -118,15 +131,19 @@ actually exercised. Since 0.6.40 a committed ast parity test fails the suite
 in both directions if the two lists diverge; still, if you register something
 in `main.py`, register it there too.
 
+Error handlers are not registered in the harness, so call `cps.error_handler`
+directly to test one. OPDS routes ask for basic auth even here; the tests send
+the fixture account's header.
+
 The harness does not log in. Every assertion therefore doubles as a regression
 guard on `single_user.py`; commenting the shim out fails most of the suite.
 
 ## Screenshots
 
-`docs/screenshots/` feeds the README. Regenerate after visual changes: warm the
-cover cache first (the grid lazy-loads, so a cold headless shot photographs
-empty tiles) and disable `dom.image-lazy-loading.enabled` in the capture
-profile.
+`docs/screenshots/` feeds both READMEs, which are public. Regenerate after visual
+changes, and leave the library's `source` values out of the picture. The grid
+lazy-loads its covers, so set every image to `loading="eager"` and wait for it
+before capturing, or the shot has empty tiles.
 
 ## Release flow
 
@@ -135,5 +152,6 @@ the global file; force-pushes still need approval), wait for CI to go
 green, then tag when the change warrants a fork version: annotated tag at
 the release commit, message = the `patchnotes.md` entry verbatim
 (`--cleanup=verbatim`; the full tag procedure lives in
-`~/.zcode/AGENTS.md`). Fork versions live in the patchnotes headings; there
-is no VERSION file.
+`~/.zcode/AGENTS.md`). There is no VERSION file. The version lives in
+`STABLE_VERSION` (`cps/constants.py`), the patchnotes heading
+(`## Title (date, 0.6.NN)`) and the top of `roadmap.md`; move them together.
