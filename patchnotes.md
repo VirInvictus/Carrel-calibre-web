@@ -1,5 +1,30 @@
 # Patchnotes (Carrel-calibre-web)
 
+## Rebuild the statistics page around the whole library (2027-01-01, 0.6.58)
+
+Vendors the stylesheet from Carrel 0.9.14.
+
+- **New on `/statistics`:** a calendar of every day books arrived, an
+  hour-by-weekday grid, a column for each publication year since 1900, the
+  centuries and oldest works before it, and the largest genres across the
+  decades. Also call numbers from A to Z, page lengths, translators, disk space by
+  format, series missing one number, record holders, and how many years the
+  unread pile would take.
+- **Rows open the books they count.** Genres, years, call numbers, page lengths,
+  authors, translators and formats all link. Each search returns exactly the
+  number shown.
+- **Point at a cell to read it.** The line above the chart changes to that day,
+  hour or decade. It works by mouse, keyboard and tap.
+- **Arrival times are local.** They were UTC, so the peak hour read 17:00 instead
+  of 13:00. The front page strip is corrected too.
+- **Seventeen old books are no longer missing.** The decade chart skipped
+  everything published before 1400.
+- **The one-bar "pace by year" chart is gone.** The calendar covers it.
+- **The error page uses Carrel's stylesheet (Carrel #33),** and its report link
+  goes to Carrel rather than calibre-web.
+
+Suite: 149 tests OK.
+
 ## Port the calibre-web 0.6.27 and 0.6.28 fixes Carrel needs (2027-01-01, 0.6.57)
 
 The base stays at calibre-web 0.6.26. Upstream 0.6.28 rebuilt every template on

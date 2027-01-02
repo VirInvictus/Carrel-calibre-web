@@ -4,26 +4,54 @@
    from spec 4.3; identity is carried by position and a direct label, never by
    colour. The Dragon palette fails the categorical checks outright (worst
    adjacent pair delta-E 6.7 for normal vision), so there is no categorical
-   colour anywhere on this page. #}
+   colour anywhere on this page. Cells carry their reading in data-tip, which
+   stats.js shows in the line above the chart. #}
 
-{% macro bar(row, maximum) %}
-  {% set pct = (row.value * 100.0 / maximum) if maximum else 0 %}
-  {% set step = 5 if pct > 80 else (4 if pct > 55 else (3 if pct > 30 else (2 if pct > 12 else 1))) %}
-  <li class="stat-row">
-    <span class="stat-label">{{ row.label }}</span>
-    <span class="stat-track"><span class="stat-fill s{{ step }}" style="width: {{ '%.1f'|format(pct) }}%"></span></span>
-    <span class="stat-value">{{ row.value }}</span>
+{% macro num(n) %}{{ '{:,}'.format(n|int) }}{% endmacro %}
+
+{% macro size(bytes) %}{% if bytes >= 1e9 %}{{ '{:,.1f}'.format(bytes / 1e9) }} GB{% else %}{{ '{:,.0f}'.format(bytes / 1e6) }} MB{% endif %}{% endmacro %}
+
+{% macro books(n) %}{{ num(n) }} {{ 'book' if n == 1 else 'books' }}{% endmacro %}
+
+{# The address of the books a row counts, or nothing #}
+{% macro href(row, kind='') -%}
+  {%- if row.query %}{{ url_for('web.books_list', data='search', sort_param='stored', query=row.query) }}
+  {%- elif row.category %}{{ url_for('categories.show_category', name=row.category) }}
+  {%- elif kind and row.id %}{{ url_for('web.books_list', data=kind, sort_param='stored', book_id=row.id) }}
+  {%- elif row.book %}{{ url_for('web.show_book', book_id=row.book) }}
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro linked(row, kind='', text=None) %}
+  {%- set to = href(row, kind)|trim -%}
+  {%- if to and (row.value is not defined or row.value) %}<a href="{{ to }}">{{ text or row.label }}</a>{% else %}{{ text or row.label }}{% endif -%}
+{% endmacro %}
+
+{% macro step(value, maximum) -%}
+  {%- set pct = (value * 100.0 / maximum) if maximum else 0 -%}
+  {{ 5 if pct > 80 else (4 if pct > 55 else (3 if pct > 30 else (2 if pct > 12 else 1))) }}
+{%- endmacro %}
+
+{% macro bar(row, maximum, kind='', measure='value') %}
+  {% set value = row[measure] %}
+  {% set pct = (value * 100.0 / maximum) if maximum else 0 %}
+  <li class="stat-row{% if not value %} stat-empty{% endif %}">
+    <span class="stat-label" title="{{ row.label }}">
+      {%- if row.code %}<b class="stat-code">{{ row.code }}</b>{% endif %}
+      {{- linked(row, kind, row.label or row.code) }}</span>
+    <span class="stat-track">{% if value %}<span class="stat-fill s{{ step(value, maximum) }}" style="width: {{ '%.1f'|format(pct) }}%"></span>{% endif %}</span>
+    <span class="stat-value">{% if measure == 'bytes' %}{{ size(value) }}{% else %}{{ num(value) }}{% endif %}</span>
   </li>
 {% endmacro %}
 
-{% macro ranked(title, rows, note='') %}
+{% macro ranked(title, rows, note='', kind='', measure='value') %}
   {% if rows %}
-    {% set maximum = rows|map(attribute='value')|max %}
+    {% set maximum = rows|map(attribute=measure)|max %}
     <section class="stat-block">
       <h3>{{ title }}</h3>
       {% if note %}<p class="stat-note">{{ note }}</p>{% endif %}
       <ul class="list-unstyled stat-list">
-        {% for row in rows %}{{ bar(row, maximum) }}{% endfor %}
+        {% for row in rows %}{{ bar(row, maximum, kind, measure) }}{% endfor %}
       </ul>
     </section>
   {% endif %}
@@ -36,73 +64,235 @@
 
   {% set t = stats.totals %}
   <ul class="list-unstyled hero-row">
-    <li><span class="hero-n">{{ t.books }}</span><span class="hero-l">books</span></li>
-    <li><span class="hero-n">{{ t.authors }}</span><span class="hero-l">authors</span></li>
-    <li><span class="hero-n">{{ t.series }}</span><span class="hero-l">series</span></li>
-    <li><span class="hero-n">{{ t.tags }}</span><span class="hero-l">tags</span></li>
-    <li><span class="hero-n">{{ t.publishers }}</span><span class="hero-l">publishers</span></li>
-    <li><span class="hero-n">{{ t.formats }}</span><span class="hero-l">formats</span></li>
+    <li><span class="hero-n">{{ num(t.books) }}</span><span class="hero-l">books</span></li>
+    {% if t.pages %}<li><span class="hero-n">{{ num(t.pages) }}</span><span class="hero-l">pages</span></li>{% endif %}
+    <li><span class="hero-n">{{ num(t.authors) }}</span><span class="hero-l">authors</span></li>
+    <li><span class="hero-n">{{ num(t.series) }}</span><span class="hero-l">series</span></li>
+    <li><span class="hero-n">{{ num(t.publishers) }}</span><span class="hero-l">publishers</span></li>
+    <li><span class="hero-n">{{ size(t.bytes) }}</span><span class="hero-l">on disk</span></li>
   </ul>
 
+  {% set r = stats.reading %}
+  {% if r and r.unread_pages %}
+    <section class="stat-block stat-pile">
+      <h3>The unread pile</h3>
+      <p class="stat-lede">At {{ r.pages_a_day }} pages a day, {{ num(r.unread) }} unread books
+        would take <b>{{ num(r.steady_years) }} years</b>.</p>
+      <p class="stat-note">That is {{ num(r.unread_pages) }} pages still to go, against
+        {{ num(r.read_pages) }} in the {{ books(r.read) }} marked read.
+        {% if r.pace_years %}At the pace of your {{ r.dated }} dated finishes, {{ r.a_year }} books a year
+        since {{ r.since }}, it would take {{ num(r.pace_years) }} years.{% endif %}</p>
+    </section>
+  {% endif %}
+
   {# Degenerate axes: one slice each, so they are readout lines not charts #}
+  {% set ro = stats.readouts %}
   <ul class="list-unstyled readouts">
-    <li><span class="ro-k">rated</span>
-        <span class="ro-v">{{ stats.readouts.rated.n }} of {{ t.books }} &middot; {{ stats.readouts.rated.pct }}%</span></li>
-    {% if stats.readouts.status %}
+    {% if ro.status %}
       <li><span class="ro-k">status</span><span class="ro-v">
-        {% for s in stats.readouts.status %}{{ s.label }} {{ s.value }}{% if not loop.last %} &middot; {% endif %}{% endfor %}
+        {% for s in ro.status %}{{ linked(s) }} {{ num(s.value) }}{% if not loop.last %} &middot; {% endif %}{% endfor %}
       </span></li>
     {% endif %}
-    {% if stats.readouts.source %}
+    <li><span class="ro-k">rated</span>
+        <span class="ro-v">{{ num(ro.rated.n) }} of {{ num(t.books) }} &middot; {{ ro.rated.pct }}%</span></li>
+    {% if ro.source %}
       <li><span class="ro-k">source</span><span class="ro-v">
-        {% for s in stats.readouts.source %}{{ s.label }} {{ s.value }}{% if not loop.last %} &middot; {% endif %}{% endfor %}
+        {% for s in ro.source %}{{ linked(s) }} {{ num(s.value) }}{% if not loop.last %} &middot; {% endif %}{% endfor %}
+      </span></li>
+    {% endif %}
+    {% if ro.languages %}
+      <li><span class="ro-k">languages</span><span class="ro-v">
+        {% for s in ro.languages %}<a href="{{ url_for('web.books_list', data='language', sort_param='stored', book_id=s.label) }}">{{ language_names.get(s.label, s.label) }}</a> {{ num(s.value) }}{% if not loop.last %} &middot; {% endif %}{% endfor %}
+      </span></li>
+    {% endif %}
+    {% if ro.identifiers %}
+      <li><span class="ro-k">identified</span><span class="ro-v">
+        {% for s in ro.identifiers %}{{ s.label }} {{ '%.0f'|format(s.value * 100.0 / (t.books or 1)) }}%{% if not loop.last %} &middot; {% endif %}{% endfor %}
       </span></li>
     {% endif %}
     {% if stats.acquisition.days %}
       <li><span class="ro-k">acquired</span><span class="ro-v">
-        {{ stats.acquisition.days }} days &middot; {{ stats.acquisition.first }} to {{ stats.acquisition.last }}
-        {%- if stats.acquisition.busiest %} &middot; busiest {{ stats.acquisition.busiest.label }}
-        ({{ stats.acquisition.busiest.value }}){% endif %}
+        on {{ num(stats.acquisition.days) }} days &middot; {{ stats.acquisition.first }} to {{ stats.acquisition.last }}
       </span></li>
     {% endif %}
   </ul>
 
-  {# The hour strip earns its own treatment: it is the one chart here with a
-     genuine story, and the peak is called out in words so the shape is never
-     the only encoding. #}
+  <h3 class="stat-part">Arrivals</h3>
+
+  {% if stats.calendar %}
+    {% for year in stats.calendar.years %}
+    <section class="stat-block stat-wide">
+      <h3>Books added in {{ year.label }}</h3>
+      <p class="stat-note" data-readout>{{ books(year.value) }} on {{ num(year.active) }} days.
+        {%- if stats.acquisition.busiest and stats.acquisition.busiest.label[:4] == year.label %}
+        The busiest was {{ stats.acquisition.busiest.label }}, with {{ num(stats.acquisition.busiest.value) }}.{% endif %}</p>
+      <div class="stat-scroll">
+        <div class="cal-months" aria-hidden="true">
+          {% for m in year.months %}<span style="grid-column: {{ m.week }} / span 4">{{ m.label }}</span>{% endfor %}
+        </div>
+        <div class="cal-grid" role="img" aria-label="Books added each day of {{ year.label }}; monthly totals follow">
+          {% for day in year.cells %}<i class="cell c{{ day.level }}"{% if loop.first %} style="grid-row: {{ year.offset + 1 }}"{% endif %} data-tip="{{ day.label }}: {{ books(day.value) }}"></i>{% endfor %}
+        </div>
+      </div>
+      <p class="stat-legend" aria-hidden="true">
+        <i class="cell c0"></i> none
+        {% for l in stats.calendar.legend %}<i class="cell c{{ l.level }}"></i> {{ num(l.low) }}{% if l.high > l.low %} to {{ num(l.high) }}{% endif %} {% endfor %}
+      </p>
+      <p class="sr-only">{% for m in year.months %}{{ m.label }}: {{ books(m.value) }}. {% endfor %}</p>
+    </section>
+    {% endfor %}
+  {% endif %}
+
   {% set hours = stats.charts.hours %}
-  {% if hours %}
-    {% set hmax = hours|map(attribute='value')|max %}
-    <section class="stat-block">
+  {% set hmax = hours|map(attribute='value')|max %}
+  {% if hmax %}
+    <section class="stat-block stat-wide">
       <h3>When books arrive</h3>
-      <p class="stat-note">Peak hour is {{ stats.peak_hour.label }}:00 with
-        {{ stats.peak_hour.value }} books.</p>
-      <ul class="list-unstyled hour-strip">
-        {% for h in hours %}
-          {% set pct = (h.value * 100.0 / hmax) if hmax else 0 %}
-          {% set step = 5 if pct > 80 else (4 if pct > 55 else (3 if pct > 30 else (2 if pct > 12 else 1))) %}
-          <li>
-            <span class="hour-bar-wrap">
-              <span class="hour-bar s{{ step }}" style="height: {{ '%.1f'|format(pct) }}%"
-                    title="{{ h.label }}:00, {{ h.value }} books"></span>
-            </span>
-            <span class="hour-tick">{{ h.label }}</span>
-          </li>
-        {% endfor %}
-      </ul>
+      <p class="stat-note" data-readout>The peak hour is {{ stats.peak_hour.label }}:00, with {{ books(stats.peak_hour.value) }}. Local time.</p>
+      <div class="stat-scroll">
+      <table class="heat heat-hours">
+        <caption class="sr-only">Books added by weekday and hour, in local time</caption>
+        <thead>
+          <tr class="hour-strip">
+            <td></td>
+            {% for h in hours %}
+              <td data-tip="{{ h.label }}:00, all days: {{ books(h.value) }}"><span class="hour-bar s{{ step(h.value, hmax) }}" style="height: {{ '%.1f'|format(h.value * 100.0 / hmax) }}%"></span></td>
+            {% endfor %}
+            <td></td>
+          </tr>
+          <tr><td></td>{% for h in hours %}<th scope="col" class="hour-tick">{{ h.label }}</th>{% endfor %}<td></td></tr>
+        </thead>
+        <tbody>
+          {% for day in stats.charts.weekdays %}
+          <tr>
+            <th scope="row">{{ day.label[:3] }}</th>
+            {% for c in day.cells %}<td class="cell c{{ c.level }}" data-tip="{{ day.label }}, {{ hours[loop.index0].label }}:00: {{ books(c.value) }}"><span class="sr-only">{{ c.value }}</span></td>{% endfor %}
+            <td class="stat-value">{{ num(day.value) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      </div>
     </section>
   {% endif %}
 
-  {{ ranked('Publication by decade', stats.charts.decade) }}
-  {% if stats.charts.pace %}
-    {{ ranked('Acquisition pace by year', stats.charts.pace, 'When books entered the library (cquarry addition_timeline).') }}
+  <h3 class="stat-part">Publication</h3>
+
+  {% set tl = stats.timeline %}
+  {% if tl.years %}
+    {% set ymax = tl.years|map(attribute='value')|max %}
+    <section class="stat-block stat-wide">
+      <h3>By year, {{ tl.years[0].label }} to {{ tl.years[-1].label }}</h3>
+      <p class="stat-note" data-readout>{% if tl.early %}{{ books(tl.early) }} came before {{ tl.years[0].label }}; they are listed below.{% else %}Each column is one year.{% endif %}</p>
+      <div class="stat-scroll">
+        <div class="year-strip">
+          {% for y in tl.years %}
+            <a class="year-col"{% if y.value %} href="{{ href(y)|trim }}"{% endif %} data-tip="{{ y.label }}: {{ books(y.value) }}" aria-label="{{ y.label }}: {{ books(y.value) }}"{% if not y.value %} aria-hidden="true"{% endif %}>
+              {%- if y.value %}<span class="hour-bar s{{ step(y.value, ymax) }}" style="height: {{ '%.1f'|format(y.value * 100.0 / ymax) }}%"></span>{% endif -%}
+            </a>
+          {% endfor %}
+        </div>
+        <div class="year-ticks" aria-hidden="true">
+          {% for y in tl.years if y.label[-1] == '0' %}<span{% if y.label[-2:] in ('00', '20', '40', '60', '80') %} class="year-major"{% endif %} style="flex-grow: {{ [10, tl.years|length - loop.index0 * 10]|min }}">{{ y.label }}</span>{% endfor %}
+        </div>
+      </div>
+    </section>
   {% endif %}
-  {{ ranked('Genres', stats.charts.genres, 'Counted over books, by top-level tag family.') }}
-  {{ ranked('By weekday', stats.charts.weekdays) }}
-  {{ ranked('Formats', stats.charts.formats) }}
-  {{ ranked('Most-collected authors', stats.charts.authors) }}
-  {{ ranked('Largest series', stats.charts.series) }}
-  {{ ranked('Top publishers', stats.charts.publishers) }}
+
+  <div class="stat-pair">
+    {{ ranked('Before 1900, by century', tl.centuries) }}
+    {% if tl.oldest %}
+    <section class="stat-block">
+      <h3>The oldest works</h3>
+      <ul class="list-unstyled stat-list">
+        {% for b in tl.oldest %}<li class="stat-row"><span class="stat-title">{{ linked(b) }}</span><span class="stat-value">{{ b.value }}</span></li>{% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+  </div>
+
+  {% set gd = stats.genre_decades %}
+  {% if gd.rows %}
+    <section class="stat-block stat-wide">
+      <h3>Genres across the decades</h3>
+      <p class="stat-note" data-readout>Each row is shaded against its own busiest period.</p>
+      <div class="stat-scroll">
+      <table class="heat heat-genres">
+        <caption class="sr-only">Books in each genre by publication period</caption>
+        <thead><tr><td></td>{% for c in gd.columns %}<th scope="col" class="hour-tick">{{ c }}</th>{% endfor %}<td></td></tr></thead>
+        <tbody>
+          {% for g in gd.rows %}
+          <tr>
+            <th scope="row">{{ linked(g) }}</th>
+            {% for c in g.cells %}<td class="cell c{{ c.level }}" data-tip="{{ g.label }}, {{ c.label }}: {{ books(c.value) }}, {{ c.pct }}% of the genre">{% if c.value %}<a href="{{ href(c)|trim }}"><span class="sr-only">{{ c.value }}</span></a>{% endif %}</td>{% endfor %}
+            <td class="stat-value">{{ num(g.value) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </section>
+  {% endif %}
+
+  <h3 class="stat-part">The shelves</h3>
+
+  {% set cn = stats.call_numbers %}
+  {% if cn %}
+  <div class="stat-pair">
+    {{ ranked('Call numbers, A to Z', cn.classes, 'The ' ~ num(cn.total) ~ ' books with a Library of Congress number, in shelf order.') }}
+    <div>
+      {{ ranked('Largest subclasses', cn.subclasses, 'Where those books cluster.') }}
+      {{ ranked('Genres', stats.charts.genres, 'Counted over books, by top-level tag family.') }}
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="stat-pair">
+    {% set pl = stats.page_lengths %}
+    {% if pl %}
+      {{ ranked('Page lengths', pl.bins, 'Half of the ' ~ num(pl.counted) ~ ' books with a page count run past ' ~ num(pl.median) ~ ' pages. In print they would fill about ' ~ num(pl.shelf_metres) ~ ' metres of shelf.') }}
+    {% endif %}
+    <div>
+      {% if not cn %}{{ ranked('Genres', stats.charts.genres, 'Counted over books, by top-level tag family.') }}{% endif %}
+      {{ ranked('Formats, by books', stats.charts.formats, kind='formats') }}
+      {{ ranked('Formats, by disk space', stats.charts.formats, kind='formats', measure='bytes') }}
+    </div>
+  </div>
+
+  <h3 class="stat-part">People and series</h3>
+
+  <div class="stat-pair">
+    {{ ranked('Most-collected authors', stats.charts.authors, kind='author') }}
+    {{ ranked('Translators', stats.translators.rows, num(stats.translators.people) ~ ' people, across ' ~ books(stats.translators.books) ~ '.') }}
+    {{ ranked('Largest series', stats.charts.series, kind='series') }}
+    {% set sg = stats.series_gaps %}
+    {% if sg.rows %}
+    <section class="stat-block">
+      <h3>One book short</h3>
+      <p class="stat-note">Of {{ num(sg.series) }} series with two or more books, {{ num(sg.with_gaps) }} have a gap. {{ num(sg.near) }} with three or more {{ 'is' if sg.near == 1 else 'are' }} missing a single number.</p>
+      <ul class="list-unstyled stat-list">
+        {% for s in sg.rows %}<li class="stat-row"><span class="stat-title">{{ linked(s, 'series') }}</span><span class="stat-value stat-value-wide">has {{ s.value }}, needs #{{ s.missing }}</span></li>{% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+    {{ ranked('Top publishers', stats.charts.publishers, kind='publisher') }}
+    {% if stats.records %}
+    <section class="stat-block">
+      <h3>Record holders</h3>
+      <ul class="list-unstyled stat-list">
+        {% for rec in stats.records %}
+          <li class="stat-record"><span class="ro-k">{{ rec.label }}</span>
+            <span class="stat-title"><a href="{{ href(rec)|trim }}" title="{{ rec.title }}">{{ rec.title }}</a></span>
+            <span class="stat-value stat-value-wide">{% if rec.unit == 'bytes' %}{{ size(rec.value) }}{% elif rec.unit == 'year' %}{{ rec.value }}{% else %}{{ num(rec.value) }} {{ rec.unit }}{% endif %}</span></li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+  </div>
 
 </div>
+{% endblock %}
+
+{% block js %}
+<script src="{{ url_for('static', filename='js/stats.js') }}"></script>
 {% endblock %}

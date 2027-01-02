@@ -530,19 +530,6 @@ class SmallscopeTestCase(_ClientCase):
 
     # --- currently reading (Phase 12) ---------------------------------------
 
-    def test_statistics_pace_ledger_carries_the_fixture_years(self):
-        # The pace ledger comes from cquarry's analytics module; this test
-        # exists because the first wiring called it with the wrong shape and
-        # the degrade-to-empty path masked it.
-        from cps import stats
-
-        with app.test_request_context("/"):
-            data = stats.collect()
-        self.assertEqual(
-            [(d["label"], d["value"]) for d in data["charts"]["pace"]],
-            [("2024", 4)],
-        )
-
     def test_cover_route_degrades_png_only_covers_to_generic(self):
         # cquarry 1.28.3 resolves cover.jpg ONLY (upstream Calibre reads
         # COVER_FILE_NAME and no other name), so a legacy png-only cover,
@@ -1353,16 +1340,6 @@ class SmallscopeTestCase(_ClientCase):
             hours = stats.collect()["charts"]["hours"]
         self.assertEqual(len(hours), 24)
         self.assertEqual([h["label"] for h in hours][:3], ["00", "01", "02"])
-
-    def test_decades_bucket_the_pre_1900_tail(self):
-        from cps import stats
-
-        with app.test_request_context("/"):
-            rows = stats.collect()["charts"]["decade"]
-        labels = [r["label"] for r in rows]
-        # the fixture publishes in 2013, so no pre-1900 bucket should appear
-        self.assertNotIn("pre-1900", labels)
-        self.assertTrue(all(lbl.endswith("s") for lbl in labels))
 
     def test_rated_percentage_survives_an_empty_library(self):
         # books or 1: the percentage must not divide by zero on a fresh library
@@ -2668,6 +2645,294 @@ class TestUpstreamFixes0657(_ClientCase):
             page = self.client.get("/book/%d" % book_id).get_data(as_text=True)
             self.assertEqual("PS3612 .E3353" in page, book_id == 1, book_id)
             self.assertNotIn("Shouted", page)
+
+
+class TestStatisticsPage(_ClientCase):
+    """The statistics surface (spec 12) on a library with some history in it:
+    the fixture's four books plus old, long, translated and late-night ones,
+    all removed again when the class ends."""
+
+    EXTRA = [
+        # (id, title, timestamp as stored, pubdate, pages, lcc)
+        (901, "Annals", "2025-07-04 03:30:00+00:00", "0116-01-31", 90, "DG207"),
+        (902, "Chanson", "2025-07-04 03:45:00", "1100-01-01", 1500, "PQ1517 .A2"),
+        (903, "Emma", "2025-12-31 12:00:00+00:00", "1815-12-23", 250, "pr4034"),
+        (904, "Undated", "2025-07-05 12:00:00+00:00", "0101-01-01", 0, "W 18"),
+    ]
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        import time
+
+        from cps import series_info, stats
+
+        cls.stats = stats
+        cls.tz = os.environ.get("TZ")
+        os.environ["TZ"] = "America/Toronto"
+        time.tzset()
+        con = sqlite3.connect(DBPATH)
+        try:
+            for book, title, added, published, pages, number in cls.EXTRA:
+                con.execute(
+                    "INSERT INTO books (id,title,sort,author_sort,timestamp,pubdate,"
+                    "has_cover,last_modified,series_index,path,uuid)"
+                    " VALUES (?,?,?,'x',?,?,0,?,?,?,?)",
+                    (
+                        book,
+                        title,
+                        title,
+                        added,
+                        published,
+                        added,
+                        {901: 1, 902: 2, 903: 4}.get(book, 1),
+                        "a/b (%d)" % book,
+                        "u%d" % book,
+                    ),
+                )
+                con.execute(
+                    "INSERT INTO books_pages_link (book,pages,algorithm)"
+                    " VALUES (?,?,'demo')",
+                    (book, pages),
+                )
+                con.execute(
+                    "INSERT INTO identifiers (book,type,val) VALUES (?,'lcc',?)",
+                    (book, number),
+                )
+            # A deleted book's page count, which Calibre can leave behind.
+            con.execute(
+                "INSERT INTO books_pages_link (book,pages,algorithm)"
+                " VALUES (999,55,'demo')"
+            )
+            con.execute("INSERT INTO series (id,name,sort) VALUES (90,'Gap','Gap')")
+            con.executemany(
+                "INSERT INTO books_series_link (book,series) VALUES (?,90)",
+                [(901,), (902,), (903,)],
+            )
+            con.executemany(
+                "INSERT INTO books_tags_link (book,tag) VALUES (?,1)",
+                [(901,), (902,), (903,)],
+            )
+            con.commit()
+        finally:
+            con.close()
+        stats._cache.invalidate()
+        series_info._cache.invalidate()
+        with app.test_request_context("/"):
+            cls.data = stats.collect()
+        cls.page = cls.client.get("/statistics").get_data(as_text=True)
+
+    @classmethod
+    def tearDownClass(cls):
+        import time
+
+        from cps import series_info
+
+        con = sqlite3.connect(DBPATH)
+        try:
+            for table, column in (
+                ("books", "id"),
+                ("books_pages_link", "book"),
+                ("identifiers", "book"),
+                ("books_series_link", "book"),
+                ("books_tags_link", "book"),
+            ):
+                con.execute("DELETE FROM %s WHERE %s > 900" % (table, column))
+            con.execute("DELETE FROM series WHERE id=90")
+            con.commit()
+        finally:
+            con.close()
+        if cls.tz is None:
+            os.environ.pop("TZ")
+        else:
+            os.environ["TZ"] = cls.tz
+        time.tzset()
+        cls.stats._cache.invalidate()
+        series_info._cache.invalidate()
+        super().tearDownClass()
+
+    def _queries(self, node):
+        """Every (query, value) pair anywhere in the metrics."""
+        if isinstance(node, dict):
+            if "query" in node:
+                yield node["query"], node["value"]
+            for child in node.values():
+                yield from self._queries(child)
+        elif isinstance(node, list):
+            for child in node:
+                yield from self._queries(child)
+
+    def test_every_linked_row_finds_the_books_it_counts(self):
+        from cps.library_cache import quarry
+
+        pairs = list(self._queries(self.data))
+        self.assertGreater(len(pairs), 100)
+        with app.test_request_context("/"):
+            db = quarry()
+            for query, value in pairs:
+                self.assertEqual(len(db.search(query)), value, query)
+
+    def test_arrivals_are_in_local_time(self):
+        # 03:30 UTC on 4 July is 23:30 on 3 July in Toronto, whether or not
+        # the stored stamp spells out its offset.
+        days = {d["label"]: d["value"] for d in self.stats._acquisition()}
+        self.assertEqual(days["2025-07-03"], 2)
+        self.assertNotIn("2025-07-04", days)
+        hours = {h["label"]: h["value"] for h in self.data["charts"]["hours"]}
+        self.assertEqual(hours["23"], 2)
+        thursday = self.data["charts"]["weekdays"][3]
+        self.assertEqual(thursday["label"], "Thursday")
+        self.assertEqual(thursday["cells"][23]["value"], 2)
+
+    def test_hour_and_weekday_totals_agree_with_the_library(self):
+        charts = self.data["charts"]
+        books = self.data["totals"]["books"]
+        self.assertEqual(sum(h["value"] for h in charts["hours"]), books)
+        self.assertEqual(sum(d["value"] for d in charts["weekdays"]), books)
+
+    def test_timeline_reaches_back_past_1400_and_skips_undated_books(self):
+        timeline = self.data["timeline"]
+        self.assertEqual(
+            [(c["label"], c["value"]) for c in timeline["centuries"]],
+            [("2nd century", 1), ("11th century", 1), ("19th century", 1)],
+        )
+        self.assertEqual(timeline["oldest"][0]["label"], "Annals")
+        self.assertEqual(timeline["years"][0]["label"], "1900")
+        self.assertEqual(
+            timeline["early"] + sum(y["value"] for y in timeline["years"]),
+            self.data["totals"]["books"] - 1,
+        )
+
+    def test_calendar_lays_out_whole_years(self):
+        calendar = self.data["calendar"]
+        # Book 1 was added at midnight UTC on 1 January 2024: still 2023 here.
+        self.assertEqual(
+            [y["label"] for y in calendar["years"]], ["2025", "2024", "2023"]
+        )
+        for year, length, offset in zip(calendar["years"], (365, 366, 365), (2, 0, 6)):
+            self.assertEqual(len(year["cells"]), length)
+            self.assertEqual(year["offset"], offset)
+            self.assertEqual(sum(m["value"] for m in year["months"]), year["value"])
+        ranges = [(step["low"], step["high"]) for step in calendar["legend"]]
+        self.assertEqual(ranges, sorted(ranges))
+        for year in calendar["years"]:
+            for cell in year["cells"]:
+                self.assertEqual(cell["level"] == 0, cell["value"] == 0)
+                if cell["level"]:
+                    low, high = ranges[cell["level"] - 1]
+                    self.assertTrue(low <= cell["value"] <= high)
+
+    def test_call_numbers_shelve_by_class_and_drop_other_schemes(self):
+        shelf = self.data["call_numbers"]
+        held = {c["code"]: c["value"] for c in shelf["classes"] if c["value"]}
+        self.assertEqual(held, {"D": 1, "P": 3})  # W is not an LCC class
+        self.assertEqual([c["code"] for c in shelf["classes"]][:3], ["A", "B", "C"])
+        self.assertEqual(
+            {c["code"] for c in shelf["subclasses"]}, {"DG", "PQ", "PR", "PS"}
+        )
+
+    def test_page_lengths_ignore_unknown_counts(self):
+        lengths = self.data["page_lengths"]
+        self.assertEqual(lengths["counted"], 4)
+        self.assertEqual(sum(b["value"] for b in lengths["bins"]), 4)
+        self.assertEqual(lengths["median"], 441)
+
+    def test_series_one_short_names_the_missing_number(self):
+        self.assertEqual(
+            self.data["series_gaps"]["rows"],
+            [{"id": 90, "label": "Gap", "value": 3, "missing": 3}],
+        )
+
+    def test_reading_pile_counts_everything_not_read(self):
+        reading = self.data["reading"]
+        self.assertEqual(reading["read"], 1)
+        self.assertEqual(reading["unread"], self.data["totals"]["books"] - 1)
+        self.assertEqual(reading["unread_pages"], 90 + 1500 + 250)
+        self.assertEqual(reading["dated"], 1)
+
+    def test_pace_needs_a_year_of_finish_dates(self):
+        import datetime
+        from unittest import mock
+
+        recent = (datetime.date.today() - datetime.timedelta(days=30)).isoformat()
+        older = (datetime.date.today() - datetime.timedelta(days=731)).isoformat()
+        for first, expected in ((recent, None), (older, 1.0)):
+            columns = {
+                "reading_status": {1: "Read"},
+                "date_read": {1: first, 2: recent},
+            }
+            with app.test_request_context("/"):
+                with mock.patch.object(
+                    self.stats, "_custom_column", side_effect=columns.get
+                ):
+                    self.assertEqual(self.stats._reading()["a_year"], expected)
+
+    def test_records_name_real_books(self):
+        records = {r["label"]: r for r in self.data["records"]}
+        self.assertEqual(records["Longest book"]["title"], "Chanson")
+        self.assertEqual(records["Oldest work"]["value"], 116)
+
+    def test_search_value_declines_what_it_cannot_quote(self):
+        self.assertEqual(self.stats._search_value("Ken Liu"), '"=Ken Liu"')
+        self.assertIsNone(self.stats._search_value('The "Bard"'))
+
+    def test_page_renders_every_part(self):
+        for text in (
+            "The unread pile",
+            "Books added in 2025",
+            "When books arrive",
+            "The oldest works",
+            "Genres across the decades",
+            "Call numbers, A to Z",
+            "Page lengths",
+            "Translators",
+            "One book short",
+            "Record holders",
+            "js/stats.js",
+        ):
+            self.assertIn(text, self.page)
+
+    def test_every_link_on_the_page_answers(self):
+        body = self.page.split('class="discover statistics"', 1)[1]
+        body = body.split("<script", 1)[0]
+        from html import unescape
+
+        links = {unescape(h) for h in re.findall(r'href="([^"]*)"', body)}
+        self.assertNotIn("", links)
+        self.assertGreater(len(links), 20)
+        for link in sorted(links):
+            self.assertEqual(self.client.get(link).status_code, 200, link)
+
+    def test_page_survives_a_library_with_none_of_it(self):
+        from unittest import mock
+
+        with app.test_request_context("/"):
+            with mock.patch.object(self.stats, "_rows") as rows:
+                # Counts answer 0; every listing comes back empty.
+                rows.side_effect = lambda sql, **_: (
+                    [(0,)]
+                    if sql.startswith(("SELECT count", "SELECT total", "SELECT max"))
+                    else []
+                )
+                with mock.patch.object(self.stats, "_custom_column", return_value={}):
+                    empty = self.stats._rebuild()
+        with mock.patch.object(self.stats, "collect", return_value=empty):
+            page = self.client.get("/statistics")
+        self.assertEqual(page.status_code, 200)
+
+
+class TestErrorPage(_ClientCase):
+    def test_error_page_wears_the_house_sheet(self):
+        # Carrel #33: it extends no layout, so it linked only stock styles.
+        from cps import error_handler
+        from werkzeug.exceptions import NotFound
+
+        with app.test_request_context("/no-such-page"):
+            page, code, _headers = error_handler.error_http(NotFound())
+        self.assertEqual(code, 404)
+        self.assertLess(
+            page.index("css/style.css"), page.index("css/kanagawa-dragon.css")
+        )
 
 
 if __name__ == "__main__":

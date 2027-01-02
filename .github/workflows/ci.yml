@@ -19,6 +19,7 @@ jobs:
         tests/
         cps/carrel_search.py
         cps/categories.py
+        cps/lcc.py
         cps/library_cache.py
         cps/page_count.py
         cps/palette.py

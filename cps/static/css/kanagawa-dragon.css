@@ -175,6 +175,8 @@ hr { border-color: var(--rule); }
 
 /* Search: a terminal prompt rather than a form control */
 .navbar-form { margin: 9px 0; }
+/* Phone width only: stock draws the form its own light border and shadow */
+.navbar-default .navbar-form { border-color: var(--rule); box-shadow: none; }
 .form-control {
     background: var(--kngw-black2);
     border: 1px solid var(--rule);
@@ -230,7 +232,10 @@ fieldset[disabled] .form-control {
     color: var(--kngw-fuji-white);
     background: var(--kngw-black2);
 }
-.navigation li.active a {
+.navigation li.active a,
+.navbar-default .navbar-nav > .active > a,
+.navbar-default .navbar-nav > .active > a:hover,
+.navbar-default .navbar-nav > .active > a:focus {
     color: var(--kngw-old-white);
     border-left-color: var(--kngw-orange);
     background: var(--kngw-black2);
@@ -471,11 +476,13 @@ fieldset[disabled] .form-control {
 /* Magnitude rides the single gold ramp from spec 4.3. Identity is position
    plus a direct label. There is no categorical colour on these surfaces:
    the Dragon accents fail the categorical checks outright. */
-.stat-fill.s1, .hour-bar.s1 { background: var(--gold-1); }
-.stat-fill.s2, .hour-bar.s2 { background: var(--gold-2); }
-.stat-fill.s3, .hour-bar.s3 { background: var(--gold-3); }
-.stat-fill.s4, .hour-bar.s4 { background: var(--gold-4); }
-.stat-fill.s5, .hour-bar.s5 { background: var(--gold-5); }
+.stat-fill.s1, .hour-bar.s1, .cell.c1 { background: var(--gold-1); }
+.stat-fill.s2, .hour-bar.s2, .cell.c2 { background: var(--gold-2); }
+.stat-fill.s3, .hour-bar.s3, .cell.c3 { background: var(--gold-3); }
+.stat-fill.s4, .hour-bar.s4, .cell.c4 { background: var(--gold-4); }
+.stat-fill.s5, .hour-bar.s5, .cell.c5 { background: var(--gold-5); }
+
+.cell.c0 { background: var(--kngw-black2); }
 
 .statistics .stat-h {
     font-family: var(--mono);
@@ -488,7 +495,9 @@ fieldset[disabled] .form-control {
     margin: 24px 0 26px;
 }
 
-/* Hero numbers: serif, because they are the reading-room voice */
+/* Hero numbers are counts, so they are mono like every other count. EB
+   Garamond Absinthe draws only old-style figures, whatever the numeral
+   features ask for, and those do not line up as data. */
 .hero-row {
     display: flex;
     flex-wrap: wrap;
@@ -499,12 +508,10 @@ fieldset[disabled] .form-control {
 }
 .hero-row li { display: flex; flex-direction: column; gap: 2px; }
 .hero-n {
-    font-family: var(--serif);
-    font-size: 30px;
-    line-height: 1;
+    font-family: var(--mono);
+    font-size: 24px;
+    line-height: 1.2;
     color: var(--kngw-old-white);
-    font-feature-settings: "onum" 0;   /* lining figures read better as data */
-    font-variant-numeric: lining-nums tabular-nums;
 }
 .hero-l {
     font-family: var(--mono);
@@ -532,7 +539,36 @@ fieldset[disabled] .form-control {
 }
 .ro-v { color: var(--kngw-gray); }
 
+.ro-v a { color: inherit; border-bottom: 1px solid var(--rule-strong); }
+.ro-v a:hover { color: var(--kngw-orange); }
+
 .stat-block { margin: 0 0 32px; max-width: 760px; }
+.stat-wide { max-width: 1040px; }
+.stat-pair {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
+    column-gap: 44px;
+    max-width: 1040px;
+}
+.stat-pair > * { min-width: 0; }
+.stat-scroll { overflow-x: auto; }
+
+/* The parts of the page */
+.statistics .stat-part {
+    font-size: 12px;
+    color: var(--kngw-old-white);
+    border-bottom: 1px solid var(--rule-strong);
+    padding-bottom: 8px;
+    margin: 40px 0 22px;
+}
+.stat-lede {
+    font-family: var(--serif);
+    font-size: 24px;
+    line-height: 1.35;
+    color: var(--kngw-gray);
+    margin: 4px 0 6px;
+}
+.stat-lede b { color: var(--kngw-old-white); font-weight: 400; }
 .statistics h3 {
     font-family: var(--mono);
     font-size: 11px;
@@ -547,6 +583,7 @@ fieldset[disabled] .form-control {
     color: var(--kngw-gray3);
     margin: 0 0 12px;
 }
+.stat-note.is-reading { color: var(--kngw-old-white); }
 
 /* Ranked ledger: shared hairlines, label left, magnitude centre, value right */
 .stat-list { margin: 0; }
@@ -566,6 +603,31 @@ fieldset[disabled] .form-control {
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+.stat-label a, .stat-title a, .heat th a { color: inherit; }
+.stat-label a:hover, .stat-title a:hover, .heat th a:hover { color: var(--kngw-orange); }
+.stat-code { display: inline-block; min-width: 30px; font-weight: 400; color: var(--kngw-old-white); }
+.stat-empty .stat-label, .stat-empty .stat-code { color: var(--kngw-gray3); }
+.stat-pair .stat-label { flex-basis: 48%; }
+.stat-title {
+    flex: 1;
+    min-width: 0;
+    font-family: var(--serif);
+    font-size: 15px;
+    color: var(--kngw-gray);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.stat-record {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    padding: 5px 0;
+    border-bottom: 1px solid var(--rule);
+    font-family: var(--mono);
+    font-size: 10px;
+}
+.stat-record .ro-k { flex: 0 0 104px; }
 .stat-track { flex: 1; height: 8px; background: var(--kngw-black2); border-radius: 2px; }
 .stat-fill { display: block; height: 100%; border-radius: 2px; min-width: 2px; }
 .stat-value {
@@ -576,26 +638,79 @@ fieldset[disabled] .form-control {
     text-align: right;
 }
 
-/* Hour strip: 24 columns, the one chart with a real story */
-.hour-strip {
-    display: flex;
-    align-items: flex-end;
-    gap: 3px;
-    height: 128px;
-    margin: 0;
-    padding-top: 8px;
-    border-bottom: 1px solid var(--rule-strong);
-}
-.hour-strip li { flex: 1; display: flex; flex-direction: column; align-items: stretch; height: 100%; }
-.hour-bar-wrap { flex: 1; display: flex; align-items: flex-end; }
+.stat-value-wide { flex-basis: auto; white-space: nowrap; }
+
+/* Columns on a baseline: the hour totals and the publication years */
 .hour-bar { display: block; width: 100%; border-radius: 2px 2px 0 0; min-height: 2px; }
 .hour-tick {
     font-family: var(--mono);
     font-size: 9px;
+    font-weight: 400;
     color: var(--kngw-gray3); /* was black6: ticks carry information (AA) */
     text-align: center;
-    padding-top: 5px;
 }
+.year-strip {
+    display: flex;
+    align-items: flex-end;
+    height: 128px;
+    min-width: 620px;
+    border-bottom: 1px solid var(--rule-strong);
+}
+/* The column is the hit target; the gap lives inside it */
+.year-col { flex: 1; height: 100%; display: flex; align-items: flex-end; padding: 0 1px; }
+.year-ticks { display: flex; min-width: 620px; font-family: var(--mono); font-size: 9px; color: var(--kngw-gray3); padding-top: 5px; }
+.year-ticks span { flex: 1 1 0; }
+
+/* Heat grids. A cell is its fill; the reading shows in the line above. */
+.cell { border-radius: 2px; }
+.heat caption { color: var(--kngw-gray3); }
+.cal-grid, .cal-months {
+    display: grid;
+    grid-template-columns: repeat(54, minmax(10px, 1fr));
+    gap: 2px;
+    min-width: 650px;
+}
+.cal-grid { grid-template-rows: repeat(7, auto); grid-auto-flow: column; }
+.cal-grid .cell { aspect-ratio: 1; }
+.cal-months { font-family: var(--mono); font-size: 9px; color: var(--kngw-gray3); padding-bottom: 4px; }
+.stat-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin: 10px 0 0;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--kngw-gray3);
+}
+.stat-legend .cell { width: 11px; height: 11px; margin-left: 8px; }
+.stat-legend .cell:first-child { margin-left: 0; }
+
+.heat { width: 100%; min-width: 620px; table-layout: fixed; border-collapse: separate; border-spacing: 2px; }
+.heat th[scope="row"] {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--kngw-gray);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.heat td, .heat th { padding: 0; height: 20px; }
+.heat .stat-value { padding-left: 8px; }
+.heat thead th { text-transform: none; letter-spacing: 0; border: 0; }
+.heat tr > :first-child { width: 44px; }
+.heat tr > :last-child { width: 56px; }
+.heat-genres tr > :first-child { width: 170px; }
+.heat-genres .cell a { display: block; height: 20px; }
+.heat .hour-strip td { height: 96px; vertical-align: bottom; }
+.cell[data-tip]:hover, .year-col:hover .hour-bar, .hour-strip td:hover .hour-bar { background: var(--kngw-orange); }
+
+/* The error page, which extends no layout: a room with one line in it */
+.http-error h1 { font-size: 30px; }
+.http-error h1 + h1 { font-family: var(--mono); font-size: 14px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--kngw-gray3); }
+.http-error h3 { color: var(--kngw-gray); }
+.errorlink { font-family: var(--mono); font-size: 12px; }
 
 /* Front-page strip: the same readout voice, one line */
 .masthead {
@@ -1016,6 +1131,11 @@ div.log { border-color: var(--rule); }
     .navigation .nav-head { padding-top: 12px; }
 
     .hero-row { gap: 20px; }
-    .hero-n { font-size: 24px; }
+    .hero-n { font-size: 20px; }
     .stat-label { flex-basis: 120px; }
+    .stat-lede { font-size: 20px; }
+    .year-strip, .year-ticks { min-width: 0; }
+    .year-col { padding: 0 0.5px; }
+    .year-ticks span:not(.year-major) { color: transparent; }
+    .heat-genres tr > :first-child { width: 120px; }
 }
